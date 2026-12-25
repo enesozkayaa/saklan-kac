@@ -126,8 +126,10 @@ const Harita = (() => {
   // ================= YAPI =================
   // K: içinden geçilmez kutular {x0,x1,y0,y1,z0,z1,m}  D: silindirler {x,z,r,y0,y1,m}
   // Y: eşya konulabilecek yüzeyler {x0,x1,z0,z1,y,bos,set,yog,en}   S: süsler   SH: vurulabilen süsler
-  const K = [], D = [], Y = [], S = [], SH = [];
-  const kutu = (x0, x1, y0, y1, z0, z1, m) => K.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0, y1, z0: Math.min(z0, z1), z1: Math.max(z0, z1), m });
+  const K = [], D = [], Y = [], S = [], SH = [], MOB = [];   // MOB: mobilya tarifleri (konak.js bunlardan gerçekçi model kurar)
+  let mobNo = -1;                            // >= 0 iken eklenen kutular o mobilyaya aittir
+  const mob = (tip, o, f) => { const eski = mobNo; if (mobNo < 0) { mobNo = MOB.length; MOB.push({ tip, ...o }); } const r = f(); mobNo = eski; return r; };
+  const kutu = (x0, x1, y0, y1, z0, z1, m) => K.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0, y1, z0: Math.min(z0, z1), z1: Math.max(z0, z1), m, ...(mobNo >= 0 ? { mob: mobNo } : {}) });
   const yuzey = (x0, x1, z0, z1, y, bos, set, yog, en = 8) => Y.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y, bos, set, yog, en });
   const sus = (tip, x, y, z, ek = {}) => { const s = { id: SH.length, tip, x, y, z, r: 0.35, h: 0.6, ...ek }; SH.push(s); return s; };
   // Dikdörtgenden delikleri çıkar → kalan dikdörtgenler
@@ -171,7 +173,8 @@ const Harita = (() => {
     };
   }
   // Açık raflı dolap (buzdolabı, kiler rafı, kitaplık…). arka: false → iki yüzü de açık
-  function rafDolap(o) {
+  function rafDolap(o) { return mob('raf', o, () => rafDolap0(o)); }
+  function rafDolap0(o) {
     const { x0, x1, z0, z1, h, raflar = [], on = 'z+', m = 'ahsap', ic = m, set, yog = 4, kapak = 0, arka = true, yb = 0, ust = true, ustSet = 'bos' } = o;
     const L = yon(x0, x1, z0, z1, on), kal = 0.07;
     if (arka) L.k(0, L.W, yb, yb + h, 0, kal, m);
@@ -188,7 +191,8 @@ const Harita = (() => {
     return L;
   }
   // Tezgah: parçalar = [[başlangıç, bitiş, tür]] tür: 'dolu' | 'dolap' | 'cekmece' | 'lavabo'
-  function tezgah(o) {
+  function tezgah(o) { return mob('tezgah', o, () => tezgah0(o)); }
+  function tezgah0(o) {
     const { x0, x1, z0, z1, h = 1.0, on, parcalar, m = 'ahsap', set = 'mutfak', dolapSet = 'mutfak', yog = 1.2 } = o;
     const L = yon(x0, x1, z0, z1, on), ust = 0.08;
     parcalar.forEach(([a, b, tur]) => {
@@ -224,23 +228,25 @@ const Harita = (() => {
     });
     L.y(0, L.W, 0.05, L.D, h, 3, set, yog, 8);
   }
-  function masa(x0, x1, z0, z1, h, m, set, yog, yb = 0, en = 6) {
+  function masa(x0, x1, z0, z1, h, m, set, yog, yb = 0, en = 6) { return mob('masa', { x0, x1, z0, z1, h, m, yb, set }, () => masa0(x0, x1, z0, z1, h, m, set, yog, yb, en)); }
+  function masa0(x0, x1, z0, z1, h, m, set, yog, yb = 0, en = 6) {
     kutu(x0, x1, yb + h - 0.08, yb + h, z0, z1, m + 'Ust');
     [[x0 + 0.08, z0 + 0.08], [x1 - 0.18, z0 + 0.08], [x0 + 0.08, z1 - 0.18], [x1 - 0.18, z1 - 0.18]].forEach(([x, z]) => kutu(x, x + 0.1, yb, yb + h - 0.08, z, z + 0.1, m));
     yuzey(x0 + 0.05, x1 - 0.05, z0 + 0.05, z1 - 0.05, yb + h, 3, set, yog, en);
   }
-  function sandalye(x, z, yonu, yb = 0) {
+  function sandalye(x, z, yonu, yb = 0) { return mob('sandalye', { x, z, yonu, yb }, () => sandalye0(x, z, yonu, yb)); }
+  function sandalye0(x, z, yonu, yb = 0) {
     kutu(x - 0.25, x + 0.25, yb + 0.45, yb + 0.5, z - 0.25, z + 0.25, 'sandalye');
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => kutu(x + a * 0.2 - 0.03, x + a * 0.2 + 0.03, yb, yb + 0.45, z + b * 0.2 - 0.03, z + b * 0.2 + 0.03, 'koyu'));
     const bz = z + yonu * 0.22;
     kutu(x - 0.25, x + 0.25, yb + 0.5, yb + 1.1, bz - 0.03, bz + 0.03, 'sandalye');
   }
   function duvarRafi(x0, x1, z0, z1, y, bos, set, yog, en = 6) {
-    kutu(x0, x1, y - 0.05, y, z0, z1, 'koyu');
+    mob('duvarRafi', { x0, x1, z0, z1, y }, () => kutu(x0, x1, y - 0.05, y, z0, z1, 'koyu'));
     yuzey(x0, x1, z0, z1, y, bos, set, yog, en);
   }
   // Korkuluk: iki nokta arasında ince kutu
-  const korkuluk = (x0, x1, z0, z1, y, h = 1.0) => kutu(x0, x1, y, y + h, z0, z1, 'koyu');
+  const korkuluk = (x0, x1, z0, z1, y, h = 1.0) => mob('korkuluk', { x0, x1, z0, z1, y, h }, () => kutu(x0, x1, y, y + h, z0, z1, 'koyu'));
 
   // ===================== ZEMİN, BODRUM, DUVARLAR, KATLAR =====================
   const EV = { x0: -24.4, x1: 24.4, z0: -18.4, z1: 18.4 };
@@ -276,6 +282,7 @@ const Harita = (() => {
   duvarRafi(-12.8, -8, -18, -17.5, 2.5, 0.75, 'kiler', 1.5);
   rafDolap({ x0: -7.6, x1: -5.4, z0: -18, z1: -17.3, h: 2.2, raflar: [0.7, 1.4], m: 'mor', set: 'iksirDolabi', yog: 3, kapak: 1 });
   // şömine ve davlumbaz
+  mob('somine', {}, () => {
   kutu(-4.5, -3.3, 0, 2.4, -18, -16.4, 'tas'); kutu(3.3, 4.5, 0, 2.4, -18, -16.4, 'tas');
   kutu(-3.3, 3.3, 0, 2.4, -18, -17.5, 'tasKoyu');
   kutu(-3.3, 3.3, 0, 0.15, -17.5, -16.4, 'tas');
@@ -283,13 +290,13 @@ const Harita = (() => {
   kutu(-5, 5, 2.4, 2.55, -18, -16.1, 'koyu');
   yuzey(-4.9, 4.9, -17.9, -16.2, 2.55, 1.3, 'somine', 1.2, 5);
   kutu(-3.6, 3.6, 2.55, KAT1_ALT, -18, -16.9, 'tas');
+  });
   kutu(-2, 2, KAT1, CATI + 2.6, -18, -16.6, 'tugla');            // baca (üst kattan çatıya)
   S.push({ tip: 'ates', x: 0, y: 0.15, z: -17.1 });
   rafDolap({ x0: 6.6, x1: 10.6, z0: -18, z1: -16.9, h: 3.2, raflar: [0.8, 1.6, 2.4], m: 'yesil', set: 'mutfak', yog: 2, kapak: 2 });
   duvarRafi(11.6, 14.2, -18, -17.5, 1.9, 0.9, 'tabakDolabi', 2);
   // ekmek fırını
-  kutu(15, 21, 0, 1.0, -18, -14, 'tas');
-  kutu(15.6, 20.4, 1.0, 2.6, -18, -14.6, 'tugla');
+  mob('firin', {}, () => { kutu(15, 21, 0, 1.0, -18, -14, 'tas'); kutu(15.6, 20.4, 1.0, 2.6, -18, -14.6, 'tugla'); });
   yuzey(15.05, 20.95, -14.55, -14.05, 1.0, 1.5, 'ekmek', 3, 5);
   S.push({ tip: 'firin', x: 18, y: 1.0, z: -14.6 });
   kutu(21.4, 24, 0, 1.2, -18, -15.6, 'kasa'); kutu(21.8, 24, 1.2, 2.3, -18, -16.2, 'kasa');
@@ -320,12 +327,12 @@ const Harita = (() => {
   sandalye(-3.5, 12, 1); sandalye(-3.5, 8.2, -1);
   kutu(15, 17.6, 0, 1.0, 8, 10.6, 'kasa'); kutu(15.3, 16.9, 1.0, 2.0, 8.3, 9.9, 'kasa');
   duvarRafi(-3, 3, 17.5, 18, 4.6, 1.5, 'somine', 1);
-  kutu(-20, -15, 4.4, 4.5, 13, 14.2, 'koyu'); yuzey(-20, -15, 13, 14.2, 4.5, 1.8, 'kiler', 1, 4);
+  mob('askiRaf', {}, () => kutu(-20, -15, 4.4, 4.5, 13, 14.2, 'koyu')); yuzey(-20, -15, 13, 14.2, 4.5, 1.8, 'kiler', 1, 4);
   S.push({ tip: 'askiRaf', x0: -20, x1: -15, z: 13.6, y: 4.5, ust: KAT1_ALT });
   // üst kata merdiven (z 11'den 4'e doğru yükselir)
-  for (let i = 0; i < 24; i++) kutu(-21.5, -19, 0, (i + 1) * KAT1 / 24, 11 - (i + 1) * 0.29, 11 - i * 0.29, 'ahsapUst');
+  mob('merdivenUst', {}, () => { for (let i = 0; i < 24; i++) kutu(-21.5, -19, 0, (i + 1) * KAT1 / 24, 11 - (i + 1) * 0.29, 11 - i * 0.29, 'ahsapUst'); });
   // bodruma merdiven (z -7'den -13.8'e doğru iner)
-  for (let i = 0; i < 17; i++) kutu(-12, -9.5, BODRUM, -(i + 1) * 5 / 17, -7 - (i + 1) * 0.4, -7 - i * 0.4, 'tasKoyu');
+  mob('merdivenAlt', {}, () => { for (let i = 0; i < 17; i++) kutu(-12, -9.5, BODRUM, -(i + 1) * 5 / 17, -7 - (i + 1) * 0.4, -7 - i * 0.4, 'tasKoyu'); });
   korkuluk(-12.1, -12, -10.8, -7, 0); korkuluk(-9.5, -9.4, -10.8, -7, 0); korkuluk(-12, -9.5, -10.9, -10.8, 0);
 
   // ===================== BODRUM =====================
@@ -333,7 +340,7 @@ const Harita = (() => {
   rafDolap({ x0: -1, x1: 6, z0: 3, z1: 4, on: 'z-', yb: BODRUM, h: 3.6, raflar: [0.6, 1.2, 1.8, 2.4, 3.0], m: 'koyu', set: 'sarap', yog: 1.2 });
   rafDolap({ x0: -8, x1: -3, z0: -16, z1: -15, on: 'z+', yb: BODRUM, h: 3, raflar: [0.8, 1.6, 2.4], m: 'ahsap', set: 'bodrum', yog: 2.5 });
   masa(-4, 0, -7, -4.8, 0.9, 'koyu', 'bodrumMasa', 1.5, BODRUM);
-  for (let x = -14; x < 8; x += 4) kutu(x, x + 0.3, -0.75, -0.4, BOD.z0, BOD.z1, 'koyu');   // tavan kirişleri
+  for (let x = -14; x < 8; x += 4) mob('kiris', { x0: x, x1: x + 0.3, y0: -0.75, y1: -0.4, z0: BOD.z0, z1: BOD.z1 }, () => kutu(x, x + 0.3, -0.75, -0.4, BOD.z0, BOD.z1, 'koyu'));   // tavan kirişleri
   S.push({ tip: 'bodrumIsik', x: -4, y: -1.3, z: -6 });
 
   // ===================== ÜST KAT =====================
@@ -348,9 +355,9 @@ const Harita = (() => {
   korkuluk(-4, 4, 20.9, 21, KAT1); korkuluk(-4, -3.9, 18.4, 21, KAT1); korkuluk(3.9, 4, 18.4, 21, KAT1);
   yuzey(-3.8, 3.8, 18.5, 20.8, KAT1, 3, 'balkon', 0.5, 4);
   // sol oda: yatak odası ve kütüphane
-  kutu(-23.6, -20.4, KAT1, KAT1 + 0.55, -17.6, -14.6, 'kirmizi'); kutu(-23.6, -20.4, KAT1, KAT1 + 1.6, -17.9, -17.6, 'koyu');
+  mob('yatak', {}, () => { kutu(-23.6, -20.4, KAT1, KAT1 + 0.55, -17.6, -14.6, 'kirmizi'); kutu(-23.6, -20.4, KAT1, KAT1 + 1.6, -17.9, -17.6, 'koyu'); });
   yuzey(-23.5, -20.5, -17.5, -14.7, KAT1 + 0.55, 3, 'yatak', 1, 5);
-  kutu(-20.1, -19.3, KAT1, KAT1 + 0.6, -17.9, -17.1, 'koyu'); yuzey(-20.05, -19.35, -17.85, -17.15, KAT1 + 0.6, 2, 'komodin', 4, 2);
+  mob('komodin', {}, () => kutu(-20.1, -19.3, KAT1, KAT1 + 0.6, -17.9, -17.1, 'koyu')); yuzey(-20.05, -19.35, -17.85, -17.15, KAT1 + 0.6, 2, 'komodin', 4, 2);
   rafDolap({ x0: -17.5, x1: -14.5, z0: -18, z1: -17, yb: KAT1, h: 3, raflar: [1.0, 2.0], m: 'mor', set: 'gardirop', yog: 2.5, kapak: 2 });
   masa(-12.6, -9.4, -17.6, -16.2, 0.8, 'koyu', 'calisma', 2, KAT1);
   sandalye(-11, -15.6, 1, KAT1);
@@ -364,22 +371,24 @@ const Harita = (() => {
   kutu(18, 20.5, KAT1, KAT1 + 1.2, 14, 16.5, 'kasa'); kutu(20.5, 22.5, KAT1, KAT1 + 0.8, 14.5, 16.5, 'kasa');
   // çatıya merdiven (sadece görüntü) ve çatı kulübesi
   S.push({ tip: 'merdiven', x: 17, z: -13.9, y0: KAT1, y1: CATI });
+  mob('catiKulube', {}, () => {
   kutu(15, 19, CATI, CATI + 2.6, -15, -14.7, 'tugla'); kutu(15, 15.3, CATI, CATI + 2.6, -15, -11, 'tugla'); kutu(18.7, 19, CATI, CATI + 2.6, -15, -11, 'tugla');
   kutu(14.8, 19.2, CATI + 2.6, CATI + 2.8, -15.2, -10.8, 'cati');
+  });
   // çatı: saksılar, su deposu
-  kutu(-22, -18, CATI, CATI + 0.5, 12, 17, 'toprak'); yuzey(-21.9, -18.1, 12.1, 16.9, CATI + 0.5, 2, 'cati', 0.8, 5);
+  mob('catiTarhi', { x0: -22, x1: -18, z0: 12, z1: 17 }, () => kutu(-22, -18, CATI, CATI + 0.5, 12, 17, 'toprak')); yuzey(-21.9, -18.1, 12.1, 16.9, CATI + 0.5, 2, 'cati', 0.8, 5);
   D.push({ x: -12, z: 10, r: 1.3, y0: CATI, y1: CATI + 2.2, m: 'metal' });
   yuzey(4, 14, 2, 14, CATI, 3, 'cati', 0.15, 5);
   yuzey(-20, -8, -15, -5, CATI, 3, 'cati', 0.12, 4);
 
   // ===================== BAHÇE =====================
   // sebze tarhları
-  [[-20, -14, 24, 27], [-20, -14, 29, 32], [-12, -6, 24, 27]].forEach(([x0, x1, z0, z1]) => {
+  [[-20, -14, 24, 27], [-20, -14, 29, 32], [-12, -6, 24, 27]].forEach(([x0, x1, z0, z1]) => mob('tarh', { x0, x1, z0, z1 }, () => {
     kutu(x0, x1, 0, 0.35, z0, z1, 'toprak');
     kutu(x0 - 0.12, x1 + 0.12, 0, 0.45, z0 - 0.12, z0, 'ahsap'); kutu(x0 - 0.12, x1 + 0.12, 0, 0.45, z1, z1 + 0.12, 'ahsap');
     kutu(x0 - 0.12, x0, 0, 0.45, z0, z1, 'ahsap'); kutu(x1, x1 + 0.12, 0, 0.45, z0, z1, 'ahsap');
     yuzey(x0 + 0.1, x1 - 0.1, z0 + 0.1, z1 - 0.1, 0.35, 3, 'bostan', 1.6, 9);
-  });
+  }));
   // elma ağaçları
   D.push({ x: 16, z: 28, r: 0.45, y0: 0, y1: 3.4, m: 'agac' }); S.push({ tip: 'agac', x: 16, z: 28, y: 3.4 });
   D.push({ x: -31, z: 38, r: 0.5, y0: 0, y1: 3.8, m: 'agac' }); S.push({ tip: 'agac', x: -31, z: 38, y: 3.8 });
@@ -390,14 +399,18 @@ const Harita = (() => {
   D.push({ x: -6, z: 36, r: 1.1, y0: 0, y1: 1.0, m: 'tas' }); S.push({ tip: 'kuyu', x: -6, z: 36 });
   yuzey(-9, -3, 33, 39, 0, 3, 'kuyu', 0.1, 3);
   // alet kulübesi (önü açık)
+  mob('aletKulubesi', {}, () => {
   kutu(33.6, 34, 0, 3.2, 28, 36, 'ahsap'); kutu(26, 34, 0, 3.2, 28, 28.4, 'ahsap'); kutu(26, 34, 0, 3.2, 35.6, 36, 'ahsap');
   kutu(25.6, 34.4, 3.2, 3.4, 27.6, 36.4, 'cati');
+  });
   duvarRafi(33, 33.6, 28.6, 35.4, 1.0, 0.95, 'kulube', 2); duvarRafi(33, 33.6, 28.6, 35.4, 2.0, 1.1, 'kulube', 2);
   yuzey(27, 32.8, 29, 35, 0, 3, 'kulube', 0.12, 4);
   // sera (cam duvarlı)
+  mob('sera', {}, () => {
   duvar('z', -38, -37.92, 0, 12, 0, 3.5, 'cam'); duvar('x', 0, 0.08, -38, -28, 0, 3.5, 'cam'); duvar('x', 11.92, 12, -38, -28, 0, 3.5, 'cam');
   duvar('z', -28.08, -28, 0, 12, 0, 3.5, 'cam', [[5, 7, 0, 2.6]]);
   kutu(-38, -28, 3.5, 3.58, 0, 12, 'cam');
+  });
   masa(-37.5, -35.8, 0.6, 11.4, 0.9, 'ahsap', 'sera', 1.6);
   masa(-30.2, -28.5, 0.6, 4.6, 0.9, 'ahsap', 'sera', 1.6); masa(-30.2, -28.5, 7.4, 11.4, 0.9, 'ahsap', 'sera', 1.6);
   // kümes
@@ -414,6 +427,7 @@ const Harita = (() => {
   const KULUBE = { x0: -2.5, x1: 2.5, z0: 37, z1: 41.6, h: 2.6, kapi: [-0.62, 0.62], kapiH: 2.1, delik: { x: 0.35, y: 1.56, z: 37.06 } };
   {
     const { x0, x1, z0, z1, h } = KULUBE, k = 0.1, en = 0.22, ara = 0.045;
+    mobNo = MOB.length; MOB.push({ tip: 'asciKulubesi' });
     kutu(x0, x1, 0, 0.1, z0, z1, 'ahsapUst');
     const tahtalar = (eksen, s0, s1, a0, a1, bosluk) => {
       for (let a = a0; a < a1 - 0.02; a += en + ara) {
@@ -428,6 +442,7 @@ const Harita = (() => {
     kutu(KULUBE.kapi[0], KULUBE.kapi[1], KULUBE.kapiH, h, z0, z0 + k, 'ahsap');
     kutu(x0 - 0.35, x1 + 0.35, h, h + 0.12, z0 - 0.35, z1 + 0.35, 'cati');
     kutu(x0 + 0.15, x1 - 0.15, 0.1, 0.55, z1 - 0.55, z1 - k, 'koyu');            // bank
+    mobNo = -1;
     S.push({ tip: 'kulube', ...KULUBE });
   }
 
@@ -441,13 +456,16 @@ const Harita = (() => {
     // üst kat
     ['fener', -23.7, 11, -8, Math.PI / 2], ['fener', 23.7, 11, -6, -Math.PI / 2], ['tablo', -6.3, 10, 8, -Math.PI / 2, 0x8a5ac8], ['tablo', 6.3, 10, -12, Math.PI / 2, 0x3ab8a8],
     ['ot', 6.3, 11.2, 6, Math.PI / 2], ['fener', -6.3, 11, -12, -Math.PI / 2],
+    ['fener', -5.55, 10.4, -10.6, Math.PI / 2], ['fener', 5.55, 10.4, -10.6, -Math.PI / 2], ['fener', 5.55, 10.4, 4.2, -Math.PI / 2],
     // bodrum
-    ['fener', -15.7, -1.6, 0, Math.PI / 2], ['fener', 7.7, -1.6, -10, -Math.PI / 2], ['ot', -2, -1.4, -15.7, 0],
+    ['fener', -15.7, -1.6, 0, Math.PI / 2], ['fener', 7.7, -1.6, -10, -Math.PI / 2], ['ot', -2, -1.4, -15.7, 0], ['fener', -8.6, -1.6, 3.7, Math.PI], ['fener', 2.4, -1.6, -15.7, 0],
     // dış duvar ve bahçe
     ['fener', -3.5, 3.6, 18.6, 0], ['fener', 3.5, 3.6, 18.6, 0], ['fener', 33.4, 2.6, 32, -Math.PI / 2],
   ];
   DUVAR_SUSLERI.forEach(([tip, x, y, z, ry, renk]) => sus(tip, x, y, z, { ry, renk, r: tip === 'tablo' ? 0.75 : 0.35, h: tip === 'tablo' ? 1.2 : 0.8, y: tip === 'tablo' ? y - 0.6 : y - 0.5 }));
   sus('avize', -9, 4.4, 4.3, { r: 1.3, h: 0.5, y: 4.2, ip: KAT1_ALT });
+  sus('avize', 12, 4.4, 9, { r: 1.3, h: 0.5, y: 4.2, ip: KAT1_ALT });
+  sus('avize', 0, 11.2, 9.5, { r: 1.0, h: 0.5, y: 11.0, ip: CATI_ALT });
   sus('avize', -15, 11.2, -10, { r: 1.0, h: 0.5, y: 11.0, ip: CATI_ALT });
   sus('avize', 15, 11.2, -2, { r: 1.0, h: 0.5, y: 11.0, ip: CATI_ALT, renk: 0xb05aff });
   for (let i = 0; i < 7; i++) sus('asiliTencere', 8.5 - 2.1 + i * 0.7, 3.6, 3.3, { r: 0.25, h: 0.6, y: 2.9, cesit: i, ip: 3.6 });
@@ -474,6 +492,38 @@ const Harita = (() => {
     kutu(-3.2, 3.2, 0, 0.16, E.z1, E.z1 + 1.5, 'yok');                                                                           // basamak
     for (let i = 0; i < 22; i++) { const x = -22 + i * 2.1; if (Math.abs(x) < 4) continue; const r = 0.55 + (i % 3) * 0.15; D.push({ x, z: E.z1 + 0.9, r: r * 0.9, y0: 0, y1: r * 1.45, m: 'yok' }); }   // çalılar
   }
+  // v9: konağın taşıyıcı direkleri, tavan kirişleri, kapı kanatları, köşe kuleleri, saatli alınlık; bahçede gölet, eski mezarlık, bostan korkuluğu, ulu meşe
+  const DIREK = [[-8, -12.6], [-8, 0], [-8, 13], [8, -12.6], [8, 0], [8, 12.6]];
+  DIREK.forEach(([x, z]) => kutu(x - 0.19, x + 0.19, 0, KAT1_ALT, z - 0.19, z + 0.19, 'yok'));
+  [-8, 8].forEach(x => kutu(x - 0.17, x + 0.17, KAT1_ALT - 0.46, KAT1_ALT, -18, 18, 'yok'));
+  doseme(-24, 24, -18, 18, KAT1_ALT - 0.12, KAT1_ALT, 'yok', UST_DELIK);
+  doseme(-24, 24, -18, 18, CATI_ALT - 0.12, CATI_ALT, 'yok', [CATI_DELIK]);
+  [-9, 9].forEach(z => kutu(-24, 24, CATI_ALT - 0.42, CATI_ALT, z - 0.16, z + 0.16, 'yok'));
+  [-1, 1].forEach(s => kutu(s * 2.5, s * 2.62, 0, 4.2, 18.76, 21.05, 'yok'));                                                   // açık duran ana kapı kanatları
+  [[-24.4, 18.4, 17.4], [24.4, 18.4, 17.4], [-24.4, -18.4, 16], [24.4, -18.4, 16]].forEach(([x, z, h]) => { D.push({ x, z, r: 0.95, y0: 10.5, y1: 11.4, m: 'yok' }); D.push({ x, z, r: 1.4, y0: 11.4, y1: h, m: 'yok' }); D.push({ x, z, r: 1.0, y0: h, y1: h + 1.9, m: 'yok' }); D.push({ x, z, r: 0.45, y0: h + 1.9, y1: h + 3.4, m: 'yok' }); });
+  [[3.3, 14.4, 15.5], [2.3, 15.5, 16.7], [1.2, 16.7, 17.9]].forEach(([w, a, b]) => kutu(-w, w, a, b, 18.08, 18.42, 'yok'));       // saatli alınlık
+  // kapalı küçük pencereler: konağın cephelerinde ve içeride duvarlarda durur (cadı pencere kılığına girince aralarına karışır)
+  [[-20.4, 1.7, 18.41, 0], [-15.2, 1.7, 18.41, 0], [-9.6, 1.7, 18.41, 0], [10.4, 1.7, 18.41, 0], [15.4, 1.7, 18.41, 0], [20.6, 1.7, 18.41, 0], [-20.6, 8.9, 18.41, 0], [-8.6, 8.9, 18.41, 0], [8.6, 8.9, 18.41, 0], [20.6, 8.9, 18.41, 0],
+    [-24.41, 1.8, -14, -Math.PI / 2], [-24.41, 1.8, -8, -Math.PI / 2], [-24.41, 1.8, -1.5, -Math.PI / 2], [-24.41, 8.9, -13, -Math.PI / 2], [-24.41, 8.9, -6, -Math.PI / 2], [-24.41, 8.9, 13.6, -Math.PI / 2],
+    [24.41, 1.8, -13, Math.PI / 2], [24.41, 1.8, -6, Math.PI / 2], [24.41, 1.8, 3, Math.PI / 2], [24.41, 8.9, -12, Math.PI / 2], [24.41, 8.9, 6, Math.PI / 2],
+    [-19, 1.8, -18.41, Math.PI], [11, 1.8, -18.41, Math.PI], [19.6, 1.8, -18.41, Math.PI], [-20, 8.9, -18.41, Math.PI], [5.5, 8.9, -18.41, Math.PI], [10.5, 8.9, -18.41, Math.PI],
+    [-23.99, 8.9, -2, Math.PI / 2], [23.99, 8.9, -8.5, -Math.PI / 2], [-14.6, 3.6, 17.99, Math.PI], [23.99, 2.6, 15.8, -Math.PI / 2]]
+    .forEach(([x, y, z, ry]) => sus('pencere', x, y, z, { ry, r: 0.8, h: 1.6, vurulmaz: true, kapali: true }));
+  // bakır tava askısı ve kirişlere asılı sarımsak / biber / soğan hevenkleri: [x, z, tür]
+  const ASKILIK = { x0: 6.05, x1: 10.95, y: 3.66, z: 3.3 }; kutu(ASKILIK.x0, ASKILIK.x1, ASKILIK.y - 0.03, ASKILIK.y + 0.03, 3.27, 3.33, 'yok');
+  const ASKI = [[-8, -9.4, 0], [-8, -8.6, 1], [-8, -7.8, 2], [-8, 8.2, 1], [-8, 9.0, 0], [8, -8.8, 2], [8, -8.0, 0], [8, -7.2, 1], [8, 6.4, 1], [8, 7.2, 2]];
+  ASKI.forEach(([x, z]) => D.push({ x, z, r: 0.12, y0: KAT1_ALT - 1.24, y1: KAT1_ALT - 0.45, m: 'yok' }));
+  const GOLET = { x: -32.4, z: 28.6, r: 3.5, y: 0.2 }; D.push({ x: GOLET.x, z: GOLET.z, r: GOLET.r, y0: 0, y1: GOLET.y, m: 'yok' });
+  const MEZAR = [[-35.8, -15.6, 0.1, 0.9], [-33.6, -15.9, -0.08, 1.15], [-31.2, -15.4, 0.05, 0.8], [-35.4, -12.4, -0.12, 1.05], [-33.0, -12.0, 0.1, 0.75], [-30.9, -12.5, -0.06, 1.0], [-34.4, -9.2, 0.07, 0.95]];
+  MEZAR.forEach(([x, z, , h]) => kutu(x - 0.36, x + 0.36, 0, h, z - 0.12, z + 0.12, 'yok'));
+  D.push({ x: -13, z: 30.6, r: 0.3, y0: 0, y1: 2.35, m: 'yok' });                                                                // bostan korkuluğu
+  const MESE = { x: 33.2, z: -14.6 }; D.push({ x: MESE.x, z: MESE.z, r: 0.62, y0: 0, y1: 3.4, m: 'yok' }); D.push({ x: MESE.x, z: MESE.z, r: 3.3, y0: 3.3, y1: 8.0, m: 'yok' });
+  kutu(-13.8, -12.2, 1.4, 1.62, 30.35, 30.85, 'yok');                                                                               // korkuluğun kolları
+  // eğimli çatılar (basamak basamak): alet kulübesi, aşçı kulübesi, çatı kulübesi, sera
+  [[3.4, 3.75, 3.36], [3.75, 4.15, 2.15], [4.15, 4.55, 0.85]].forEach(([a, b, g]) => kutu(25.6, 34.4, a, b, 32 - g, 32 + g, 'yok'));
+  [[2.72, 3.05, 2.27], [3.05, 3.45, 1.4], [3.45, 3.8, 0.52]].forEach(([a, b, g]) => kutu(-g, g, a, b, 36.65, 41.95, 'yok'));
+  [[16.2, 16.55, 1.69], [16.55, 16.95, 1.02], [16.95, 17.3, 0.37]].forEach(([a, b, g]) => kutu(17 - g, 17 + g, a, b, -13 - g, -13 + g, 'yok'));
+  [[3.58, 3.95, 5.07], [3.95, 4.35, 3.33], [4.35, 4.75, 1.56]].forEach(([a, b, g]) => kutu(-38, -28, a, b, 6 - g, 6 + g, 'yok'));
   // Büyük eşyaların olası yerleri: [türler, x, z, y]
   const BUYUK_YER = [
     [['kanepe', 'piyano'], 0, 7, KAT1], [['piyano', 'buyukSaat'], -3, 14.5, KAT1], [['buyukSaat'], 3.4, -17.2, KAT1], [['kanepe'], -10, 8, KAT1], [['buyukSaksi'], -5, -12.5, KAT1],
@@ -713,7 +763,7 @@ const Harita = (() => {
     return x < -6 ? '🛏️ Yatak odası' : x > 6 ? '⚗️ Simya odası' : '🪜 Üst kat';
   }
 
-  return { GEN, DER, TAVAN, KAT1, KAT1_ALT, CATI, CATI_ALT, BODRUM, SINIR, EV, TURLER, TUR_NO, KUTULAR: K, DAIRELER: D, YUZEYLER: Y, SUSLER: S, SUS_HEDEF: SH, KAPI, KULUBE, SUS_TUR, BOY_CADI, R_CADI, BOY_ASCI, R_ASCI, rastgele, uret, hareket, zeminBul, sigar, carpar, isin, govde, carpR, firlat, bolge };
+  return { GEN, DER, TAVAN, KAT1, KAT1_ALT, CATI, CATI_ALT, BODRUM, SINIR, EV, TURLER, TUR_NO, KUTULAR: K, DAIRELER: D, MOB, DIREK, ASKI, ASKILIK, GOLET, MEZAR, MESE, BOD, BOD_DELIK, UST_DELIK, CATI_DELIK, YUZEYLER: Y, SUSLER: S, SUS_HEDEF: SH, KAPI, KULUBE, SUS_TUR, BOY_CADI, R_CADI, BOY_ASCI, R_ASCI, rastgele, uret, hareket, zeminBul, sigar, carpar, isin, govde, carpR, firlat, bolge };
 })();
 
 if (typeof module !== 'undefined') module.exports = Harita;
