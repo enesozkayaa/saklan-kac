@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>SaklanKaç (eski görünüm)</title>
+  <meta name="description" content="SaklanKaç: online saklambaç! Cadılar süpürgeyle uçup eşyaya dönüşür, aşçılar büyülü kepçeyle onları arar.">
+  <meta name="theme-color" content="#3a1a4a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" href="ikonlar/ikon-192.png">
+  <link rel="apple-touch-icon" href="ikonlar/ikon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="sahne"></canvas>
+
+  <!-- Giriş -->
+  <section id="giris" class="ekran">
+    <div class="kart">
+      <div class="baslik">SAKLAN<br><span>KAÇ!</span></div>
+      <p class="alt"><b>🧹 Cadılı saklambaç!</b> İlk harita: <b>🗺️ Sihirli Kiler</b>: bodrumlu, iki katlı, bahçeli bir büyücü evi. Cadılar süpürgeleriyle uçar, her şeyin kılığına girip dolaplara, çekmecelere, buzdolabına, duvara saklanır. Aşçılar büyülü domateslerle onları arar.</p>
+      <label for="adim">Adın</label>
+      <input id="adim" maxlength="14" placeholder="Adın" autocomplete="off">
+      <button id="odaKurBtn" class="ana">🌐 Online oda aç</button>
+      <div class="satir">
+        <input id="odaKoduGir" maxlength="5" placeholder="ODA KODU" autocomplete="off" autocapitalize="characters">
+        <button id="katilBtn">Katıl</button>
+      </div>
+      <p id="girisDurum" class="durum"></p>
+      <p class="durum"><a href="../">✨ Yeni, gerçekçi görünüme dön</a></p>
+      <details class="nasil">
+        <summary>📖 Nasıl oynanır?</summary>
+        <ul>
+          <li>2 ile 10 kişi, sadece online. Biri oda açar, diğerleri oda koduyla katılır.</li>
+          <li>🗺️ <b>Sihirli Kiler:</b> bodrum, mutfak, üst kat (yatak odası, simya odası, balkon), çatı terası ve kocaman bir bahçe.</li>
+          <li>Her turda bazı oyuncular <b>👨‍🍳 aşçı (avcı)</b>, diğerleri <b>🧹 cadı (saklanan)</b> olur. Aşçılar sırayla değişir. <b>Herkes uçabilir</b>: Boşluk yüksel, Shift alçal.</li>
+          <li>🙈 <b>Saklanma süresi:</b> Aşçılar bahçe kapısının yanındaki kulübede kilitli bekler. Tahtaların arasından ve kapının anahtar deliğinden (<b>E</b>) dikizleyip ipucu yakalayabilirler. Cadılar kendine yer arar.</li>
+          <li>🧹 <b>Cadı:</b> Bir şeye bakıp <b>E</b> ile şeklini alır: eşya, tablo, fener, avize, pencere, kasa, kuyu, sebze tarhı, ağaç… <b>G</b> ile neye dönüşebileceğini gösteren liste açılır (sadece bakmak için; şekli almak için o şeyi haritada bulmalısın). Sonra baktığı yere <b>sol tık</b> ile o şekil olarak saklanır: çekmeceye, buzdolabına, rafa… Tablo, pencere gibi şeyler duvara asılır. Yeşil gölge = sığar, kırmızı = sığmaz. <b>F</b> ile tekrar cadı olur. <b>Av başlayınca eşyayken uçamazsın, sadece yürür ve zıplarsın; bir duvara ya da eşyaya değerken Boşluk/Shift ile tırmanırsın</b> (asılı şekiller yerinde kalır); uçmak için cadıya dön.</li>
+          <li>👥 <b>Sahte kopya</b> (açıksa): <b>R</b> ile seçtiğin şeklin sahtesini koyarsın. Aşçılar vurana kadar anlamaz.</li>
+          <li>🎵 <b>Ses</b> (açıksa): Belli aralıklarla bütün cadılar ıslık çalar. <b>T</b> ile kendin ıslık çalarsan puan kazanırsın ama yerini belli edersin.</li>
+          <li>🎲 <b>Rastgele dönüşüm</b> (açıksa): Seçilen her dakikada bütün cadılar kendiliğinden rastgele bir şeye dönüşür: fıçı, avize, yumurta… Ekranda kalan süre yazar.</li>
+          <li>👨‍🍳 <b>Aşçı:</b> Sol tık ile büyülü <b>domates</b> fırlatır (basılı tutunca art arda). Alttaki bar her atışta azalır, kendiliğinden yavaşça dolar. Domatesin vurduğu eşya yerinden fırlar, fener ve avizeler sallanır.</li>
+          <li>🔮 <b>Gözcü iksiri</b> (açıksa, 10 saniyede bir): Sağ tık (ya da <b>E</b>) ile baktığın yere atarsın. Yakında cadı ya da sahte kopya varsa <b style="color:#c88aff">mor</b> parlar, yoksa gri. Hangisi olduğunu söylemez!</li>
+          <li>🎮 <b>Modlar:</b> <i>Elenme</i>: yakalanan cadı her yerde serbestçe uçarak izler. <i>Avcıya dönüşme</i>: yakalanan cadı aşçı olur.</li>
+          <li>🏆 Puan: hayatta kalan cadı +3, ıslık +1, cadı yakalayan aşçı +2, bütün cadılar yakalanırsa her aşçı +1.</li>
+          <li>Bilgisayar: ekrana tıkla, fareyle bak. Q: eşyayken dönmeyi kilitle. X: hareketi kilitle, kamerayla serbestçe gez (eşyan yerinde kalır). Alt fareyi bırakır. K mikrofon. Oyun sırasında herkes sadece kendi takımını duyar.</li>
+          <li>Telefon: soldaki çubukla uç, sağda parmağını kaydırıp bak, düğmelerle diğer işler (📋 neye dönüşebilirsin listesi).</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- Bekleme odası -->
+  <section id="lobi" class="ekran gizli">
+    <div class="kart">
+      <h2>Bekleme odası</h2>
+      <div class="kodKutu">Oda kodu: <b id="lobiKod">-----</b> <button id="kodKopyalaBtn" class="kucuk">Kopyala</button></div>
+      <ul id="lobiListe"></ul>
+      <div id="ayarlar">
+        <label>🎮 Mod <select id="ayMod"><option value="elenme">Elenme (yakalanan izler)</option><option value="donusum">Avcıya dönüşme</option></select></label>
+        <label>👨‍🍳 Aşçı (avcı) sayısı <select id="ayAvci"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+        <label>❤️ Cadının canı <select id="ayCan"><option value="1">1 vuruş</option><option value="2">2 vuruş</option><option value="3">3 vuruş</option></select></label>
+        <label>🔁 Tur sayısı <select id="ayTur"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="6">6</option><option value="8">8</option><option value="10">10</option></select></label>
+        <label>🙈 Saklanma süresi <select id="aySaklan"><option value="30">30 sn</option><option value="45">45 sn</option><option value="60">60 sn</option><option value="90">90 sn</option></select></label>
+        <label>🔎 Av süresi <select id="ayAra"><option value="120">2 dk</option><option value="180">3 dk</option><option value="240">4 dk</option><option value="300">5 dk</option><option value="420">7 dk</option></select></label>
+      </div>
+      <fieldset id="kurallar">
+        <legend>✨ Kurallar</legend>
+        <label><input type="checkbox" id="ayIksir"> 🔮 Gözcü iksiri <small>aşçılar 10 sn'de bir atar</small></label>
+        <label><input type="checkbox" id="ayKopya"> 👥 Sahte kopya <small>cadılar sahte eşya koyar</small></label>
+        <label><input type="checkbox" id="aySes"> 🎵 Islık <small>cadılar ıslık çalar + T ile ıslık</small>
+          <select id="aySesAralik"><option value="30">30 sn'de bir</option><option value="45">45 sn'de bir</option><option value="60">60 sn'de bir</option><option value="90">90 sn'de bir</option></select></label>
+        <label>🎲 Rastgele dönüşüm <small>cadılar kendiliğinden başka şeye döner</small>
+          <select id="ayDonusum"><option value="0">Kapalı</option><option value="1">Her 1 dk</option><option value="2">Her 2 dk</option><option value="3">Her 3 dk</option><option value="5">Her 5 dk</option></select></label>
+      </fieldset>
+      <p id="ayarOzet" class="durum"></p>
+      <div class="satir">
+        <button id="lobiMikBtn">🎤 Mikrofon kapalı</button>
+        <button id="lobiCikBtn">🚪 Çık</button>
+      </div>
+      <button id="baslaBtn" class="ana">🧹 Oyunu başlat</button>
+      <p id="lobiDurum" class="durum"></p>
+      <p id="surumYazi" class="surum"></p>
+    </div>
+  </section>
+
+  <!-- Oyun ekranı -->
+  <div id="hud" class="gizli">
+    <div id="ustSol">
+      <div id="rolKutu"></div>
+      <div id="canKutu"><div id="canDolu"></div><span id="canYazi"></span></div>
+      <div id="seciliKutu" class="gizli"></div>
+      <div id="yetenekler"></div>
+      <ol id="puanTablo"></ol>
+    </div>
+    <div id="ustOrta"><div id="fazYazi"></div><div id="sayiYazi"></div><div id="sayaclar"></div></div>
+    <div id="ustSag">
+      <button id="mikBtn" title="Mikrofon (K)">🎤</button>
+      <button id="sesBtn" title="Oyun sesi">🔊</button>
+      <button id="cikBtn" title="Oyundan çık">🚪</button>
+    </div>
+    <div id="akis"></div>
+    <div id="buyukYazi"></div>
+    <div id="nisan"></div>
+    <div id="hedefYazi"></div>
+    <div id="hasarFlas"></div>
+    <div id="ipucu" class="serbest"></div>
+    <div id="izleYazi" class="gizli"></div>
+    <div id="enerjiBar" class="gizli"><div id="enerjiDolu"></div><span id="enerjiYazi"></span></div>
+    <div id="kor" class="gizli"><b>🚪 KULÜBEDESİN!</b> Kapı <span id="korSayi">30</span> sn sonra açılacak<small>Cadılar saklanıyor. Tahtaların arasından bak, <b>E</b> / sağ tık / 🔮: anahtar deliğinden dikizle</small></div>
+    <div id="dikiz" class="gizli"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><path fill="#050308" fill-rule="evenodd" d="M-200,-200 H400 V300 H-200 Z M80,30 a13,13 0 1,0 0.01,0 Z M74,46 L68,76 H92 L86,46 Z"/></svg><span>🔑 Anahtar deliği · tekrar <b>E</b>: geri çekil</span></div>
+    <div id="joystick" class="dokunmatik"><div id="joyTopuz"></div></div>
+    <div id="dugmeler" class="dokunmatik">
+      <button id="btnAna" data-d="ana">✨</button>
+      <button id="btnIki" data-d="iki">🎯</button>
+      <button id="btnYukari" data-d="yukari">⬆️</button>
+      <button id="btnAsagi" data-d="asagi">⬇️</button>
+      <button id="btnCadi" data-d="cadi">🧹</button>
+      <button id="btnKopya" data-d="kopya">👥</button>
+      <button id="btnAlay" data-d="alay">📢</button>
+      <button id="btnKilit" data-d="kilit">🔒</button>
+      <button id="btnMenu" data-d="menu">📋</button>
+      <button id="btnGezinti" data-d="gezinti">🎥</button>
+    </div>
+  </div>
+
+  <!-- Şekil listesi -->
+  <div id="sekilMenu" class="gizli"><div class="kutu"><div class="ust"><b>🎭 Neye dönüşebilirsin?</b><small style="opacity:.8">Şeklini almak için haritada o şeye bakıp <b>E</b>'ye bas</small><button id="menuKapat" class="kucuk">✖</button></div><div class="izgara"></div></div></div>
+
+  <!-- Tur sonu -->
+  <section id="turSonu" class="ekran gizli">
+    <div class="kart">
+      <div id="turSonuBaslik" class="baslik kucukBaslik">TUR BİTTİ</div>
+      <table id="turTablo"></table>
+      <p id="turSonuAlt" class="durum"></p>
+    </div>
+  </section>
+
+  <!-- Oyun sonu -->
+  <section id="sonuc" class="ekran gizli">
+    <div class="kart">
+      <div id="sonucBaslik" class="baslik kucukBaslik">KAZANDIN!</div>
+      <ol id="sonucSira" class="sira"></ol>
+      <div class="satir">
+        <button id="lobiyeBtn">↩ Bekleme odası</button>
+        <button id="tekrarBtn" class="ana">🔁 Tekrar oyna</button>
+      </div>
+      <p id="sonucBekle" class="durum">Oda sahibi yeni oyunu başlatacak…</p>
+    </div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="esyalar.js"></script>
+  <script src="motor.js"></script>
+  <script src="sahne.js"></script>
+  <script src="ag.js"></script>
+  <script src="ses.js"></script>
+  <script src="oyun.js"></script>
+  <script>
+    // iPhone sayfayı kendi kendine büyütmesin (iki parmak / çift dokunma)
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+    document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    document.addEventListener('dblclick', e => e.preventDefault());
+    (function () {
+      const m = document.querySelector('meta[name=viewport]');
+      const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (!m || !ios) return;
+      const asil = m.getAttribute('content');
+      function sifirla() {
+        m.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+        setTimeout(() => m.setAttribute('content', asil), 400);
+      }
+      document.addEventListener('focusout', e => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) setTimeout(sifirla, 50); });
+      window.addEventListener('orientationchange', () => setTimeout(sifirla, 300));
+      if (window.visualViewport) visualViewport.addEventListener('resize', () => {
+        const odak = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+        if (!odak && visualViewport.scale > 1.01) sifirla();
+      });
+    })();
+  </script>
+</body>
+</html>
