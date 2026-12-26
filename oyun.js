@@ -213,7 +213,7 @@ const Oyun = (() => {
     oyun.yaw = v ? v.yon : 0; oyun.pitch = -0.15; kam.t = 0;
     ekranGoster('hud'); mikCiz();
     $('akis').innerHTML = '';
-    if (v?.takim === 'avci') buyukYazi('Aşçısın', 'Kulübede kilitlisin. Tahtaların arasından ve anahtar deliğinden dikizle.', 2800);
+    if (v?.takim === 'avci') buyukYazi('', '', 1);      // kulübe kutusu zaten ne yapılacağını söylüyor
     else buyukYazi('Cadısın', dokun ? 'Uç, 🎯 ile bir eşya seç, 📍 ile saklan.' : 'Uç, E ile bir eşya seç, sol tık ile saklan.', 2800);
     if (HAVA[m.saat]) akis(HAVA[m.saat]);
     Ses.gong();
@@ -253,7 +253,7 @@ const Oyun = (() => {
       case 'ara': {
         Sahne.kapiAc(true); if (ben) ben.dikiz = false; Ses.kapi();
         const v = benimV();
-        buyukYazi('AV BAŞLADI! 🔎', v?.takim === 'avci' ? 'Cadıları bul ve vur!' : 'Eşyayken yürür, zıplar, duvara değince tırmanırsın. Uçmak için F: cadı ol!', 2400);
+        buyukYazi('AV BAŞLADI! 🔎', v?.takim === 'avci' ? 'Cadıları bul ve vur!' : 'Eşyayken yürür, zıplar, duvara değince tırmanırsın. Uçmak için ' + (dokun ? '🧹' : 'F') + ': cadı ol!', 2400);
         Ses.gong(); break;
       }
       case 'at': {

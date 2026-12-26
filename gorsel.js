@@ -296,7 +296,7 @@ float zPuruz = 1.0, zOyuk = 1.0, zEk = 0.0;
     const w = Math.max(2, Math.round(sonW * dinamik)), h = Math.max(2, Math.round(sonH * dinamik));
     const derin = new T.DepthTexture(w, h, T.UnsignedIntType); derin.format = T.DepthFormat; derin.minFilter = derin.magFilter = T.NearestFilter;
     const D = dar(), tek = { format: T.RedFormat };
-    P.ana = hedef(w, h, { ...D, samples: A.msaa, depthBuffer: true, depthTexture: derin });
+    P.ana = hedef(w, h, { ...D, samples: dinamik < 0.85 ? Math.min(2, A.msaa) : A.msaa, depthBuffer: true, depthTexture: derin });
     P.renk = hedef(w, h, { ...D, depthBuffer: true });      // derinlik: ışığı büken cisimler kendi içinde doğru sıralansın
     if (A.bulanik) P.bul = hedef(w, h, D);
     if (A.ao) { const o = { type: T.UnsignedByteType, ...tek }; P.ao1 = hedef(w / 2, h / 2, o); P.ao2 = hedef(w / 2, h / 2, o); }
@@ -588,14 +588,14 @@ void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); vGl = 0.0; 
     sm.render = function (isiklar, scene, kamera) {
       if (!sm.enabled || !sm.autoUpdate && !sm.needsUpdate) return; const maske = kamera.layers.mask, temizle = ren.clear, gl = ren.getContext(); let digerleri = null; kamera.layers.mask = GMASKE;
       for (const l of isiklar) {
-        const o = ONB.find(q => q.l === l), sh = l.shadow; if (!o || o.no < 0 && !o.sabit) { sh.needsUpdate = true; (digerleri ||= []).push(l); continue; } const uz = o.uzak ? 260 : 65;
+        const o = ONB.find(q => q.l === l), sh = l.shadow; if (!o || o.no < 0 && !o.sabit) { sh.needsUpdate = true; (digerleri ||= []).push(l); continue; } const uz = o.uzak ? 260 : 65, yeniH = o.no >= 0;
         if (o.no >= 0) {      // duranlar: ayrı haritaya, dilim dilim
           sakla(scene); golgeYerlestir(l, o.hedef, o.yari, uz); o.canli = sh.map; sh.map = o.yeni; for (const b of birim) { b.g = b.o.visible; b.o.visible = false; } do {
             const S = o.dilim[o.no] || [], kok = new Set(S.map(b => b.kok)); for (const c of scene.children) c.visible = kok.has(c); S.forEach(b => { b.o.visible = true; }); if (o.no) ren.clear = () => { }; sh.needsUpdate = true; esas.call(sm, [l], scene, kamera); ren.clear = temizle; S.forEach(b => { b.o.visible = false; }); o.no++;
           } while (o.tam && o.no < o.dilim.length); for (const b of birim) b.o.visible = b.g; geri(); o.yeni = sh.map; sh.map = o.canli; if (o.no >= o.dilim.length) { const t = o.sabit; o.sabit = o.yeni; o.yeni = t; o.merkez.copy(o.hedef); o.no = -1; o.tam = false; o.iste = true; } else golgeYerlestir(l, o.merkez, o.yari, uz);
           if (o.no >= 0 && o.uzak) sh.updateMatrices(l);
         }
-        if (o.uzak && !o.iste && sh.map) continue; o.iste = false; golgeYerlestir(l, o.merkez, o.yari, uz);
+        if (!yeniH && sh.map && (o.uzak ? !o.iste : dinamik < 0.95 && kareNo & 1)) continue; o.iste = false;      // ekran kartı zorlanıyorsa yakın gölge iki karede bir golgeYerlestir(l, o.merkez, o.yari, uz);
         sakla(scene); for (const c of scene.children) { const s = c.userData.sabit; if (s === 1 || s === 3 || o.uzak && (s || !(c.userData.canli ??= CANLI.test(c.name)))) c.visible = false; }
         ren.clear = () => golgeKopya(o.sabit);
         sh.needsUpdate = true; esas.call(sm, [l], scene, kamera); ren.clear = temizle; geri(); o.canli = sh.map;

@@ -155,8 +155,9 @@ const Konak = (() => {
   function bodrum(k) {
     const y0 = BY, y1 = -0.4; zemin(k, 'isaltasi', y0, B.x0, B.x1, B.z0, B.z1, [], '#7f786c'); tavan(k, 'itahta', y1, B.x0, B.x1, B.z0, B.z1, [H.BOD_DELIK], '#5b4634');
     [[(B.x0 + B.x1) / 2, B.z0, 0, B.x1 - B.x0], [(B.x0 + B.x1) / 2, B.z1, PI, B.x1 - B.x0], [B.x0, (B.z0 + B.z1) / 2, PI / 2, B.z1 - B.z0], [B.x1, (B.z0 + B.z1) / 2, -PI / 2, B.z1 - B.z0]].forEach(([x, z, a, w], i) => { const F = k.ic(x, 0, z, a); doldur(F, 'imoloz', -w / 2, w / 2, y0, y1, [], '#b9ad9b', { en: 3, u: i * 5 });
-      // kör kemerler: duvara gömülü taş kaburgalar
-      const n = round(w / 6); for (let j = 0; j < n; j++) { const c = -w / 2 + (j + 0.5) * w / n, R = w / n * 0.40; for (let q = 0; q < 13; q++) { const t = PI * (q + 0.5) / 13; F.k('itas', c + cos(t) * R, y0 + 2.2 + sin(t) * R * 0.78 - 0.14, 0.02, PI * R / 13 + 0.02, 0.28, 0.07, tasR(), 0.02, { rz: t - PI / 2 }); } [-1, 1].forEach(s => { for (let q = 0; q < 5; q++) F.k('itas', c + s * R, y0 + q * 0.44, 0.02, q % 2 ? 0.34 : 0.28, 0.43, 0.07, tasR(), 0.02); }); } });
+      // kör kemerler: duvara gömülü taş kaburgalar (rafların arkasında kalan taşlar konmaz, yoksa raf tahtasından dışarı çıkar)
+      const rf = [[-8, -3, 3], [-1, 6, 3.6], [-14, -4, 3.6]][i], arka = (lx, y) => { if (!rf) return false; const c = i === 0 ? x + lx : i === 1 ? x - lx : z - lx; return c > rf[0] - 0.22 && c < rf[1] + 0.22 && y < y0 + rf[2] - 0.05; };
+      const n = round(w / 6); for (let j = 0; j < n; j++) { const c = -w / 2 + (j + 0.5) * w / n, R = w / n * 0.40; for (let q = 0; q < 13; q++) { const t = PI * (q + 0.5) / 13; if (!arka(c + cos(t) * R, y0 + 2.2 + sin(t) * R * 0.78)) F.k('itas', c + cos(t) * R, y0 + 2.2 + sin(t) * R * 0.78 - 0.14, 0.02, PI * R / 13 + 0.02, 0.28, 0.07, tasR(), 0.02, { rz: t - PI / 2 }); } [-1, 1].forEach(s => { for (let q = 0; q < 5; q++) if (!arka(c + s * R, y0 + q * 0.44 + 0.2)) F.k('itas', c + s * R, y0 + q * 0.44, 0.02, q % 2 ? 0.34 : 0.28, 0.43, 0.07, tasR(), 0.02); }); } });
     // merdiven boşluğunun taş kenarları
     { const [a, b, c, d] = H.BOD_DELIK; [[(a + b) / 2, c, b - a, 0], [(a + b) / 2, d, b - a, PI], [a, (c + d) / 2, d - c, PI / 2], [b, (c + d) / 2, d - c, -PI / 2]].forEach(([x, z, w, ry]) => k.ic(x, 0, z, ry).k('itas', 0, -0.42, 0.012, w, 0.43, 0.024, '#8f8676', 0.01)); }
   }
@@ -169,7 +170,7 @@ const Konak = (() => {
   // ================= Kurulum =================
   // Bölgeler: içerinin odaları, cepheler, çatı, bahçe parçaları ayrı takımlar olur (görünmeyen hiç çizilmesin)
   const bolge = (x, y, z) => {
-    if (y < -0.41 && z < 4.1) return 'bod'; const ic = abs(x) < DX - 0.02 && abs(z) < DZ - 0.02;
+    if (y < -0.39 && z < 4.1) return 'bod'; const ic = abs(x) < DX - 0.02 && abs(z) < DZ - 0.02;
     if (ic) return y >= DAM - 0.02 ? 'cati' : y > T1 + 0.2 ? 'u' + (x < -6 ? 's' : x > 6 ? 'g' : 'o') + (z < 0 ? 0 : 1) : 'm' + (x < -8 ? 0 : x < 8 ? 1 : 2) + (z < 0 ? 0 : 1);
     if (abs(x) < 26.3 && abs(z) < 21.3 && y > -0.2) return y > 13 && abs(x) < 23 ? 'cati' : z > DZ - 0.05 && abs(x) < 25.9 ? 'don' : z < -DZ + 0.05 && abs(x) < 25.9 ? 'dar' : x < 0 ? 'dso' : 'dsa';
     return 'b' + (x < -14 ? 0 : x < 14 ? 1 : 2) + (z < 0 ? 0 : z < 27 ? 1 : 2);

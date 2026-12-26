@@ -3,9 +3,13 @@
 // Oyunu güncelleyip yüklerken ONBELLEK numarasını 1 artır (oyun.js SURUM ile aynı).
 // =============================================================
 
-const ONBELLEK = 'saklan-kac-v8';
+const ONBELLEK = 'saklan-kac-v9';
 const DOSYALAR = [
-  './', 'index.html', 'style.css', 'esyalar.js', 'motor.js', 'sahne.js', 'ag.js', 'ses.js', 'oyun.js',
+  './', 'index.html', 'style.css',
+  'gorsel.js', 'doku.js', 'doku-koy.js', 'gok.js', 'sekil.js', 'esyalar.js', 'fizik.js', 'alet.js',
+  'agac.js', 'isik-veri.js', 'isik.js', 'esya3b.js', 'insan-veri.js', 'insan.js', 'hayvan-veri.js', 'hayvan.js',
+  'kedi.js', 'cayir.js', 'mobilya.js', 'avlu.js', 'dekor.js', 'konak.js', 'efekt.js', 'motor.js',
+  'ag.js', 'ses.js', 'sahne.js', 'oyun.js',
   'manifest.webmanifest', 'ikonlar/ikon-192.png', 'ikonlar/ikon-512.png',
 ];
 

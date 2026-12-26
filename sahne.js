@@ -61,6 +61,7 @@ const Sahne = (() => {
   // Görülmeyen bölge çizilmez, gölgesi sürer.
   const evde = (x, z) => abs(x) < 24.2 && abs(z) < 18.2, katAd = (x, y, z) => (y < -0.3 ? 'b' : !evde(x, z) || y > 13.35 ? 'd' : y < 6.8 ? 'a' : 'u');
   const GECIS = [[-10.75, -8.9, 9], [0, -5, 15], [-20.25, 6.1, 9], [17, -13, 8]], KG = { a: true, u: true, b: true, d: true }, _fr = new T.Frustum(), _pm = new T.Matrix4(), DUZ = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+  const DELIK = [[H.BOD_DELIK, -0.4], [H.UST_DELIK[0], H.KAT1], [H.UST_DELIK[1], H.KAT1], [H.CATI_DELIK, H.CATI]].map(([[x0, x1, z0, z1], y]) => new T.Box3(new T.Vector3(x0, y - 0.45, z0), new T.Vector3(x1, y + 0.1, z1)));      // boşluk ekrandaysa öteki kat da çizilir
   let kamKat = 'd', BOL = [];
   function bolKur() { BOL = Object.entries(Konak.TAKIM).map(([ad, g]) => { const kat = ad === 'bod' ? 'b' : ad[0] === 'm' ? 'a' : ad[0] === 'u' ? 'u' : ad === 'cati' ? 'c' : 'd', bahce = ad[0] === 'b' && ad !== 'bod'; return { ad, g, b: g.userData.kutu, kat, bahce, es: kat === 'd' ? (bahce ? 15 : 20) : 13 }; }); }
   // plan üzerinde: kamera ile nokta arasına ev giriyor mu
@@ -68,7 +69,7 @@ const Sahne = (() => {
   const ardinda = (p, b) => evArada(p.x, p.z, b.min.x, b.min.z) && evArada(p.x, p.z, b.max.x, b.min.z) && evArada(p.x, p.z, b.min.x, b.max.z) && evArada(p.x, p.z, b.max.x, b.max.z);
   function hepsiGor() { for (const h in KG) KG[h] = true; for (const q of BOL) Konak.takim(q.g, 1); }
   function gorunurluk() {
-    const p = kamera.position; _pm.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm); kamKat = katAd(p.x, p.y, p.z); const y = i => hypot(p.x - GECIS[i][0], p.z - GECIS[i][1]) < GECIS[i][2], k = kamKat;
+    const p = kamera.position; _pm.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm); kamKat = katAd(p.x, p.y, p.z); const y = i => hypot(p.x - GECIS[i][0], p.z - GECIS[i][1]) < GECIS[i][2] || _fr.intersectsBox(DELIK[i]), k = kamKat;
     for (const h in KG) KG[h] = h === k || (h === 'b' || k === 'b' ? (h === 'a' || k === 'a') && y(0) : h === 'd' || k === 'd' ? true : y(1) || y(2)); const cati = k === 'd' || k === 'u' && y(3);
     for (const q of BOL) {
       let v = (q.kat === 'c' ? cati : KG[q.kat]) && _fr.intersectsBox(q.b); if (v && q.bahce && k === 'd' && p.y < 8) v = !ardinda(p, q.b);
@@ -81,10 +82,20 @@ const Sahne = (() => {
   // ================= Eşyalar: her türün bütün örnekleri tek çizimde =================
   // Yakındaki ayrıntılı, uzaktaki sade modelle çizilir; güneş gören yerdekiler gölge düşürür. Kılığa giren cadı da aynı yoldan
   // çizildiği için gerçek eşyadan hiçbir farkı yoktur.
+  // Çok uzakta ve gölgede kullanılan en sade model: aynı göze düşen köşeler tek köşede toplanır, köşe verisi ortak kalır
+  function ozet(geo, R) {
+    const p = geo.attributes.position, nm = geo.attributes.normal, yz = geo.attributes.aYuz, I0 = geo.index, n0 = I0.count / 3; if (n0 < 700) return geo; let son = null;
+    for (const oran of [0.07, 0.10, 0.13, 0.16]) {
+      const h = R * oran, G = new Map(), yn = new Int32Array(p.count).fill(-1), T0 = []; for (let i = 0; i < p.count; i++) { const x = nm.getX(i), y = nm.getY(i), z = nm.getZ(i), ax = abs(x), ay = abs(y), az = abs(z), yon = ax > ay && ax > az ? (x > 0 ? 0 : 1) : ay > az ? (y > 0 ? 2 : 3) : z > 0 ? 4 : 5, k = (((Math.round(p.getX(i) / h) + 2048) * 4096 + Math.round(p.getY(i) / h) + 2048) * 4096 + Math.round(p.getZ(i) / h) + 2048) * 6 + yon + (yz ? floor(yz.getX(i)) * 1e12 : 0); let g = G.get(k); if (g === undefined) { g = T0.length; G.set(k, g); T0.push([0, 0, 0, 0, -1, 1e9]); } const t = T0[g]; t[0] += p.getX(i); t[1] += p.getY(i); t[2] += p.getZ(i); t[3]++; yn[i] = g; }
+      for (let i = 0; i < p.count; i++) { const t = T0[yn[i]], u = hypot(p.getX(i) - t[0] / t[3], p.getY(i) - t[1] / t[3], p.getZ(i) - t[2] / t[3]); if (u < t[5]) { t[5] = u; t[4] = i; } }
+      const I = [], var_ = new Set(); for (let i = 0; i < n0 * 3; i += 3) { const a = yn[I0.getX(i)], b = yn[I0.getX(i + 1)], c = yn[I0.getX(i + 2)]; if (a === b || b === c || a === c) continue; const m = min(a, b, c), M = max(a, b, c), k = (m * 65536 + (a + b + c - m - M)) * 65536 + M; if (var_.has(k)) continue; var_.add(k); I.push(T0[a][4], T0[b][4], T0[c][4]); }
+      const g = new T.BufferGeometry(); g.attributes = { ...geo.attributes }; g.setIndex(I); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; g.userData.paylasimli = true; son = g; if (I.length / 3 < max(500, n0 * 0.30)) break;
+    } return son;
+  }
   const TB = [], NES = [], esyaG = new T.Group(); esyaG.name = 'esyalar'; let nNo = 0;
   function tip(t) {
     if (TB[t]) return TB[t]; const P = Esya3B.parcalar(t), U = Esya3B.parcalar(t, true), kutu = new T.Box3(); for (const p of P) { if (!p.geo.boundingBox) p.geo.computeBoundingBox(); kutu.union(p.geo.boundingBox); }
-    const c = kutu.getCenter(new T.Vector3()), b = kutu.getSize(new T.Vector3()); return (TB[t] = { t, P, U, c, kutu, R: b.length() / 2, en: max(b.x, b.y, b.z), L: { y: [], u: [], g: [] }, D: {} });
+    const c = kutu.getCenter(new T.Vector3()), b = kutu.getSize(new T.Vector3()); const R = b.length() / 2, Z = U.map(p => p.geo.attributes.aYuz ? { ...p, geo: ozet(p.geo, R) } : p); return (TB[t] = { t, P, U, Z, c, kutu, R, en: max(b.x, b.y, b.z), L: { y: [], u: [], z: [], g: [] }, D: {} });
   }
   // o: { golge }
   function nesneEkle(t, o = {}) { tip(t); const n = { no: ++nNo, t, v: 0, M: new Float32Array(16), x: 0, y: 0, z: 0, R: 1, kat: 'd', gor: true, golge: o.golge !== false }; NES.push(n); return n; }
@@ -101,12 +112,12 @@ const Sahne = (() => {
     if (iz !== d.iz) { d.iz = iz; const A = d.a.array; for (let i = 0; i < n; i++) A.set(L[i].M, i * 16); d.a.clearUpdateRanges(); d.a.addUpdateRange(0, n * 16); d.a.needsUpdate = true; } if (d.n !== n) { d.n = n; for (const m of d.M) { m.count = n; m.visible = true; } }
   }
   function nesneCiz() {
-    const p = kamera.position, gm = min(26, Gorsel.A.alan * 1.5 || 20); for (const b of TB) if (b) b.L.y.length = b.L.u.length = b.L.g.length = 0;
+    const p = kamera.position, gm = min(26, Gorsel.A.alan * 1.5 || 20); for (const b of TB) if (b) b.L.y.length = b.L.u.length = b.L.z.length = b.L.g.length = 0;
     for (const n of NES) {
       if (!n.gor) continue; const b = TB[n.t], d = hypot(n.x - p.x, n.y - p.y, n.z - p.z); if (d > n.R * 300 * dusuk + 6) continue;
-      if (n.golge && d < gm + n.R && n.kat !== 'b' && (n.kat === 'd' || KG[n.kat] && (abs(n.x) > 17 || abs(n.z) > 11))) b.L.g.push(n); if (!KG[n.kat]) continue; _k.center.set(n.x, n.y, n.z); _k.radius = n.R; if (!_fr.intersectsSphere(_k)) continue; (d < (2.0 + 8.5 * n.R * 2) * dusuk ? b.L.y : b.L.u).push(n);
+      if (n.golge && d < gm + n.R && n.kat !== 'b' && (n.kat === 'd' || KG[n.kat] && (abs(n.x) > 17 || abs(n.z) > 11))) b.L.g.push(n); if (!KG[n.kat]) continue; _k.center.set(n.x, n.y, n.z); _k.radius = n.R; if (!_fr.intersectsSphere(_k)) continue; (d < (2.0 + 17 * n.R) * dusuk ? b.L.y : d < (3.5 + 36 * n.R) * dusuk ? b.L.u : b.L.z).push(n);
     }
-    for (const b of TB) if (b) { agYaz(b, 'y', b.P, b.L.y, false); agYaz(b, 'u', b.U, b.L.u, false); agYaz(b, 'g', b.U, b.L.g, true); }
+    for (const b of TB) if (b) { agYaz(b, 'y', b.P, b.L.y, false); agYaz(b, 'u', b.U, b.L.u, false); agYaz(b, 'z', b.Z, b.L.z, false); agYaz(b, 'g', b.Z, b.L.g, true); }
   }
   // Oyun başında yerinde duran, haritanın kendi parçası olan eşyalar: sandalyeler, kasalar, kuyu
   function duranKur() {
@@ -323,9 +334,10 @@ const Sahne = (() => {
   }
   const KADRO = { x: 0, z: 1.6 };
   function kadroOyna(dt) {
-    if (!kadroK) return; const n = kadroK.length, en = min(1.18, 7.6 / max(1, n)); for (const q of kadroK) { const u = q.i - (n - 1) / 2, x = KADRO.x + u * en, z = KADRO.z - abs(u) * 0.10 + (n > 6 && q.i % 2 ? -0.7 : 0), cadi = q.K.hal === 'cadi', y = cadi ? 0.42 + sin(sn * 1.4 + q.f) * 0.06 + (q.p.yer === 0 ? 0.35 : 0) : 0.02; if (q.yeni) { q.yeni = false; Efekt.cadiDuman(x, y, z, RENKLER[q.renk % 10], 1.3); } kisiCiz(q.K, { x, y, z, yon: -u * 0.07, hiz: 0, sevinc: q.p.sevinc ? 1 : 0, islik: q.p.islik }, dt); etiketKoy(q.et, x, y + (cadi ? 1.78 : 2.02), z, q.p.ek || ''); }
+    if (!kadroK) return; const n = kadroK.length, en = min(1.18, 7.6 / max(1, n)); for (const q of kadroK) { const u = q.i - (n - 1) / 2, x = KADRO.x + u * en, z = KADRO.z - abs(u) * 0.10 + (n > 6 && q.i % 2 ? -0.7 : 0), cadi = q.K.hal === 'cadi', y = cadi ? 0.42 + sin(sn * 1.4 + q.f) * 0.06 + (q.p.yer === 0 ? 0.35 : 0) : 0.02; if (q.yeni) { q.yeni = false; Efekt.cadiDuman(x, y, z, RENKLER[q.renk % 10], 1.3); } kisiCiz(q.K, { x, y, z, yon: -u * 0.07 + (cadi ? 0.50 : 0.12), hiz: 0, sevinc: q.p.sevinc ? 1 : 0, islik: q.p.islik }, dt); etiketKoy(q.et, x, y + (cadi ? 1.78 : 2.02), z, q.p.ek || ''); }
   }
-  function kadroKamera(dt) { const n = kadroK.length, u = 5.0 + max(0, n - 5) * 0.32, dar = innerWidth / innerHeight < 1; kamera.position.set(KADRO.x + sin(sn * 0.12) * 0.5, 1.62, KADRO.z + (dar ? u * 1.7 : u)); kamera.lookAt(KADRO.x, 1.12, KADRO.z); fovE = 50; karart = max(0, karart - dt * 1.6); }
+  function kadroKamera(dt) { const n = kadroK.length, u = 4.2 + max(0, n - 2) * 0.40, dar = innerWidth / innerHeight < 1, yan = dar ? 0 : u * 0.20;      // genişte kart solda durur: oyuncular sağda kalır
+    kamera.position.set(KADRO.x - yan + sin(sn * 0.12) * 0.4, 1.55, KADRO.z + (dar ? u * 1.7 : u)); kamera.lookAt(KADRO.x - yan, dar ? 0.7 : 1.16, KADRO.z); fovE = 50; karart = max(0, karart - dt * 1.6); }
   function kipAyarla(k) { if (k === kip) return; kip = k; if (k !== 'lobi' && k !== 'sonuc') kadro(null); if (k === 'menu') { if (hazirMi) menuKur(); cekT = 0; } else menuSil(); karart = 1; if (hazirMi) Gorsel.kesinti(); }
 
   // ================= Kamera =================
@@ -349,7 +361,7 @@ const Sahne = (() => {
     if (isM && isM.visible && isE) { if (isE.n) { isM.position.set(...isE.n.p); isM.quaternion.copy(isE.n.q); } else { isM.position.set(isE.x, isE.y, isE.z); isM.rotation.set(0, isE.yon ?? isE.ry ?? 0, 0); } isM.material.uniforms.guc.value = 0.8 + 0.3 * sin(sn * 6); }
     const kp = kamera.position; basan.length = 0; for (const K of KIS) if (K.y < 0.6 && K.hal === 'asci' && !evde(K.x, K.z)) basan.push([K.x, K.z, 0.55, 0.8]); if (basan.length > 6) basan.length = 6; Doga.guncelle(kp, basan); nesneCiz(); Efekt.guncelle(dt, kamera);
     // ışık: göz karanlığa alışır, lambalar titrer, şimşek çakar, köz nefes alır
-    const ic = kamKat !== 'd'; alisma = yak(alisma, ic ? 1 : 0, 2.4, dt); Gorsel.ekPoz = (1 + alisma * (GECE > 0.9 ? 0.16 : 1.18)) * (1 + Efekt.simsek * (ic ? 0.30 : 0.95)); lambaYaz(1 + (GECE ? 0.040 : 0.014) * (sin(sn * 11.3) * 0.5 + sin(sn * 17.9 + 1) * 0.3 + sin(sn * 5.1 + 2) * 0.4) - Efekt.simsek * 0.12); if (Alet.M.isik_koz) Alet.M.isik_koz.color.setScalar(0.86 + 0.16 * sin(sn * 1.7) * sin(sn * 2.9 + 1) + 0.05 * sin(sn * 9.1));
+    const ic = kamKat !== 'd'; alisma = yak(alisma, ic ? 1 : 0, 2.4, dt); Gorsel.ekPoz = (1 + alisma * (GECE > 0.9 ? 0.16 : 1.18)) * (kadroK ? 1.32 : 1) * (1 + Efekt.simsek * (ic ? 0.30 : 0.95)); lambaYaz(1 + (GECE ? 0.040 : 0.014) * (sin(sn * 11.3) * 0.5 + sin(sn * 17.9 + 1) * 0.3 + sin(sn * 5.1 + 2) * 0.4) - Efekt.simsek * 0.12); if (Alet.M.isik_koz) Alet.M.isik_koz.color.setScalar(0.86 + 0.16 * sin(sn * 1.7) * sin(sn * 2.9 + 1) + 0.05 * sin(sn * 9.1));
     const dg = alisma * (1 - 0.45 * GECE); denge.setRGB(1 - 0.055 * dg, 1, 1 + 0.10 * dg); Gorsel.ekran({ zDenge: denge, zKararti: 0.22 + max(karart, gecK) * 3.2 + (d.uyku || 0) * 2.4, zKirmizi: (d.vurul || 0) * 0.5, zSars: min(1, sarsK * sarsK * 0.6), zDamla: YAG && !ic ? 0.55 : 0 });
     Gorsel.odakla(oyunda && d.nokta ? d.nokta : null, 1, d.hizli ? 0.4 : 0); Gorsel.ciz(scene, kamera, dt); yazilar(dt);
   }

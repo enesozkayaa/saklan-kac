@@ -40,7 +40,7 @@ const bs = {
   elma: eB(0.038, -0.030, 0.056, [0.034, 0.045, 0.040]), kas: cizgi([H(0.056, 0.061, 0.016), H(0.077, 0.0510, 0.033), H(0.080, 0.0360, 0.0560)], [0.0075, 0.0078, 0.0055]), oluk: kapsul(H(0.070, 0.076, 0), H(0.098, 0.050, 0), 0.0045), cukur: eB(0.0960, 0.0040, 0.0470, [0.010, 0.013, 0.011]),
   kapak: kure(GOZ, GR + 0.0034), acik: elips(V.t(GOZ, V.s(gN, 0.0118)), [0.0142, 0.0176, 0.0240], [gE, gN]),
   dudak: eB(0.1150, -0.0235, 0.0182, [0.0180, 0.0190, 0.0165]), burun: eB(0.1335, -0.0040, 0, [0.0112, 0.0080, 0.0082]), delik: cizgi([H(0.1412, -0.0056, 0.0038), H(0.1392, -0.0058, 0.0076), H(0.1345, -0.0074, 0.0102)], [0.0016, 0.0020, 0.0011]), yarik: kapsul(H(0.1395, -0.0112, 0), H(0.1335, -0.0300, 0), 0.0010),
-  cene: eB(0.1000, -0.0480, 0, [0.0185, 0.0270, 0.0105]), agizB: (() => { const c = H(0.1080, AV), h = [0.0350, 0.0010, 0.044]; return (x, y, z) => { const p = [y - c[1], z - c[2]], a = Math.abs(p[0] * A[1] + p[1] * A[2]) - h[0], b = Math.abs(p[0] * B[1] + p[1] * B[2]) - h[1], d = Math.abs(x) - h[2]; return Math.min(Math.max(a, b, d), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(d, 0)); }; })(), bosluk: eB(0.0990, AV, 0, [0.0160, 0.0270, 0.0050]),
+  cene: eB(0.1000, -0.0480, 0, [0.0185, 0.0270, 0.0105]), agizB: (() => { const c = H(0.1080, AV), h = [0.0350, 0.0009, 0.0235]; return (x, y, z) => { const p = [y - c[1], z - c[2]], a = Math.abs(p[0] * A[1] + p[1] * A[2]) - h[0], b = Math.abs(p[0] * B[1] + p[1] * B[2]) - h[1], d = Math.abs(x) - h[2]; return Math.min(Math.max(a, b, d), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(d, 0)); }; })(), bosluk: eB(0.0990, AV, 0, [0.0160, 0.0270, 0.0050]),
 };
 function basAlan(x, y, z) {
   let d = basP(x, y, z); d = smin(d, bs.elma(x, y, z), 0.020); d = smax(d, -bs.oluk(x, y, z), 0.012); d = smax(d, -bs.cukur(x, y, z), 0.012); d = smin(d, bs.kas(x, y, z), 0.011); d = smin(d, bs.dudak(x, y, z), 0.009); d = smin(d, bs.cene(x, y, z), 0.009); d = smin(d, bs.burun(x, y, z), 0.0040); d = smax(d, -bs.yarik(x, y, z), 0.0018); d = smax(d, -bs.delik(x, y, z), 0.0016);
@@ -77,7 +77,7 @@ function maske([x0, y, z], i, n = [0, 0, 1]) {
     const g = V.l(V.c([x, y, z], GOZ)), kl = kulDis(x, y, z), kc = kulKenar(x, y, z);
     const alin = yumusak(0.018, 0.034, v) * yumusak(0.100, 0.082, u), m = cizik(x * 330 + 1.35 + 0.6 * Math.sin(u * 60), 0.30) * alin * yumusak(0.066, 0.050, x), yanak = cizik(v * 175 + u * 46 + 0.9, 0.35) * yumusak(0.050, 0.062, x) * yumusak(0.082, 0.062, u) * yumusak(0.012, -0.006, v);
     nk = Math.max(0.85 * m, 0.75 * yanak, 0.55 * yumusak(0.0300, 0.0235, g) * yumusak(-0.004, 0.010, v), 0.60 * cizik(v * 150 + 0.4, 0.55) * yumusak(0.030, 0.020, x) * yumusak(0.086, 0.100, u) * yumusak(0.000, 0.012, v));
-    ak = Math.max(yumusak(-0.006, -0.018, v) * yumusak(0.066, 0.094, u), yumusak(AV + 0.012, AV - 0.006, v) * yumusak(0.0, 0.035, u + 0.02), 0.72 * yumusak(0.0310, 0.0250, g) * yumusak(0.010, -0.006, v - 0.013)); nk *= 1 - ak;
+    ak = Math.max(yumusak(-0.006, -0.018, v) * yumusak(0.066, 0.094, u), yumusak(AV + 0.012, AV - 0.006, v) * yumusak(0.0, 0.035, u + 0.02), 0.72 * yumusak(0.0310, 0.0250, g) * yumusak(0.010, -0.006, v - 0.013)); nk *= 1 - ak; { const rk = 0.96 * yumusak(0.0250, 0.0214, g); nk = Math.max(nk, rk); ak *= 1 - rk; }      // göz kenarı: ince koyu sürme
     if (kl < 0.004) { ak = V.d(n, kulN) > 0.25 ? 0.55 * yumusak(0.60, 0.95, kc) : 0; nk = V.d(n, kulN) > 0.25 ? 0.05 : 0.30 + 0.45 * yumusak(0.70, 1.0, V.d(V.c([x, y, z], KLK), kulY) / KL); }
   } else if (z < -0.385 && kuyrukK(x, y, z) < 0.02) { const t = kuyT(y, z); nk = Math.max(0.95 * cizik(t * 1.75 + 0.3, 0.05), yumusak(20.5, 22, t)); }
   else {
@@ -91,7 +91,7 @@ function maske([x0, y, z], i, n = [0, 0, 1]) {
 // çıplak deri: burun, ağız kenarı, göz kapağı, taban, kulak içi
 function uvm([x0, y, z], i, n = [0, 0, 1]) {
   const x = Math.abs(x0), [u] = hUV(y, z); let dr = 0;
-  if (z > 0.40 && y > 0.33) dr = Math.max(yumusak(0.0026, 0.0004, bs.burun(x, y, z)) * (u > 0.124 ? 1 : 0), yumusak(0.0030, 0.0008, bs.agizB(x, y, z)) * (u > 0.080 ? 1 : 0), 0.96 * yumusak(0.0036, 0.0012, bs.acik(x, y, z)) * (V.l(V.c([x, y, z], GOZ)) < 0.0275 ? 1 : 0));
+  if (z > 0.40 && y > 0.33) dr = Math.max(yumusak(0.0026, 0.0004, bs.burun(x, y, z)) * (u > 0.124 ? 1 : 0), 0.8 * yumusak(0.0013, 0.0003, bs.agizB(x, y, z)) * (u > 0.080 ? 1 : 0));
   if (kulDis(x, y, z) < 0.004 && V.d(n, kulN) > 0.2 && y > 0.44) dr = Math.max(dr, 0.88 * yumusak(0.94, 0.55, kulKenar(x, y, z))); if (y < 0.006) dr = Math.max(dr, 0.85); return [0, dr];
 }
 // tüy boyu (1 = 3 cm): yüz ve patiler kısa; ense, but arkası, kuyruk uzun
@@ -102,7 +102,7 @@ function tuyBoy0([x0, y, z], i, n = [0, 0, 1]) {
   const x = Math.abs(x0), [u, v] = hUV(y, z);
   if (z > 0.34 && y > 0.33 && basA(u, v) > 0.35) {
     const g = V.l(V.c([x, y, z], GOZ)), kl = kulP(x, y, z); if (kl < 0.0035 && V.d(V.c([x, y, z], KLK), kulY) > 0.008) return V.d(n, kulN) > 0.2 ? 0.05 + 0.16 * yumusak(0.020, 0.008, V.d(V.c([x, y, z], KLK), kulY)) : 0.12; const ab = kis(0.090 + 0.56 * yumusak(0.088, -0.010, u) + 0.24 * yumusak(0.005, -0.040, v) * yumusak(0.110, 0.045, u), 0, 0.85);
-    return ab * yumusak(0.0226, 0.0320, g) * yumusak(0.0010, 0.0060, bs.burun(x, y, z)) * yumusak(0.0002, 0.0040, bs.agizB(x, y, z));
+    return ab * yumusak(0.0200, 0.0262, g) * yumusak(0.0010, 0.0060, bs.burun(x, y, z)) * yumusak(0.0002, 0.0040, bs.agizB(x, y, z));
   }
   if (z < -0.380 && kuyrukK(x, y, z) < 0.012) { const t = kuyT(y, z); return 0.62 + 0.10 * yumusak(0, 6, t) - 0.18 * yumusak(19, 24, t); }
   if (y < 0.150) return 0.07 + 0.20 * yumusak(0.045, 0.150, y); const e = yumusak(0.13, 0.30, z) * yumusak(0.25, 0.36, y);
@@ -119,7 +119,7 @@ function yap() {
   const g = O.yont(sansar, [[-0.15, -0.006, -1.02], [0.15, 0.60, 0.44]], 0.0044 * hz, 6200, { eps: 0.0014, ao: [0.006, 0.014, 0.034, 0.075], ayikla: c => kes(c[1], c[2]) < 0.006, agirlik: (x, y, z) => (y < 0.045 ? 7 : y < 0.16 ? 2.2 : z < -0.42 ? 0.7 : 1) });
   const b = O.yont(sansar, [[-0.125, 0.33, 0.27], [0.125, 0.60, 0.56]], 0.0022 * hz, 7200, { eps: 0.0007, ao: [0.003, 0.007, 0.016, 0.038], ayikla: c => kes(c[1], c[2]) > -0.002, agirlik: (x, y, z) => { const q = V.l(V.c([Math.abs(x), y, z], GOZ)), [u] = hUV(y, z); return q < 0.029 ? 16 : u > 0.122 ? 9 : u > 0.078 ? 3.5 : kulDis(Math.abs(x), y, z) < 0.004 ? 2.4 : 1; } });
   const Ig = O.kat(h, g, ek), Ib = O.kat(h, b, ek), Iz = [], Id = [], It0 = [];
-  for (const s of [1, -1]) { const a = O.gozAg([GOZ[0] * s, GOZ[1], GOZ[2]], [gN[0] * s, gN[1], gN[2]], [gE[0] * s, gE[1], gE[2]], GR, { iris: 1.16, bebek: [0.27, 0.74], halka: 12, dilim: 24 }); Iz.push(...O.kat(h, a, { maske: (p, i) => [...a.M[i], 80], agirlik: bas })); }
+  for (const s of [1, -1]) { const a = O.gozAg([GOZ[0] * s, GOZ[1], GOZ[2]], [gN[0] * s, gN[1], gN[2]], [gE[0] * s, gE[1], gE[2]], GR, { iris: 1.16, bebek: [0.34, 0.80], halka: 14, dilim: 28 }); Iz.push(...O.kat(h, a, { maske: (p, i) => [...a.M[i], 80], agirlik: bas })); }
   const koni = (a, c, r0, ag, ton, yan = 5) => { const m = O.boru([a, V.t(a, V.s(V.c(c, a), 0.55)), V.t(a, V.s(V.c(c, a), 0.98)), c], [r0, r0 * 0.72, r0 * 0.18, 0.0001], yan); Id.push(...O.kat(h, m, { maske: () => [ton, 0, 55], agirlik: ag })); };
   for (const s of [1, -1]) {
     koni(H(F(0.1880), AV + 0.0030, 0.0112 * s), H(F(0.1900), AV - 0.0105, 0.0120 * s), 0.0025, bas, 0, 6); koni(H(F(0.1920), AV - 0.0035, 0.0088 * s), H(F(0.1945), AV + 0.0075, 0.0096 * s), 0.0022, cn, 0, 6);

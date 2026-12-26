@@ -430,7 +430,7 @@ void main() {
     ayaklar(a, dt, G, p[13], p[14], sF, null, 0);
     // oyunun kullandığı yerler: ağız (yumurta), sırt, baş, heybe gözleri
     kemikM(a, n.bas, 0, AGIZ[1], AGIZ[2], a.agizM); kemikM(a, n.bel, 0, 0.36, -0.10, a.sirtM); kemikM(a, n.bas, 0, 0.50, 0.40, a.basM); if (a.tip === 'heybeli') { kemikM(a, n.bel, 0.150, 0.300, -0.080, a.cepM[0]); kemikM(a, n.bel, -0.150, 0.300, -0.080, a.cepM[1]); }
-    const V5 = a.uz < 5.5 * uzOl ? 1 : a.uz < 20 * uzOl ? 0.8 : 0; S.renk(a.no, 5, V5, geceK * (a.tip === 'golge' ? 0.5 : 0.22), kis(0.12 + hizB * 0.16 + hava * 0.5, 0, 1.2)); S.renk(a.no, 4, null, 0, 0, a.kayip); S.renk(a.no, 2, null, 0, 0, a.islak || 0);
+    const V5 = a.uz < 5.5 * uzOl ? 1 : a.uz < 20 * uzOl ? 0.8 : 0; S.renk(a.no, 5, V5, geceK * 0.03, kis(0.12 + hizB * 0.16 + hava * 0.5, 0, 1.2)); S.renk(a.no, 4, null, 0, 0, a.kayip); S.renk(a.no, 2, null, 0, 0, a.islak || 0);
     a.ilk = false; yaz(a, n.gogus);
   }
   const AGIZ = [0, 0.330, 0.560];
