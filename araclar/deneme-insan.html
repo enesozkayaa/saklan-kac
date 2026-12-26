@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Geliştirme sayfası: cadı ve aşçı modelleri. ?kip=yontu → araclar/cikti/onizle.bin, yoksa insan.js. Oyunun parçası değil. -->
+<html lang="tr"><head><meta charset="utf-8"><title>İnsan deneme</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#222;color:#fff;font:13px system-ui}canvas{position:fixed;inset:0;width:100%;height:100%}</style></head>
+<body><canvas id="sahne"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+<script>
+const Q = new URLSearchParams(location.search), kip = Q.get('kip') || 'oyun';
+const BOY = { w: +(Q.get('w') || innerWidth), h: +(Q.get('h') || innerHeight) };
+window.HATA = []; { const e = console.error; console.error = (...a) => { HATA.push(a.map(q => q?.stack || String(q)).join(' ').slice(0, 900)); e(...a); }; }
+addEventListener('error', e => HATA.push(e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno)); addEventListener('unhandledrejection', e => HATA.push('söz: ' + (e.reason?.stack || e.reason)));
+const yukle = d => new Promise((r, h) => { const s = document.createElement('script'); s.src = d + '?v=' + Date.now(); s.onload = r; s.onerror = () => h(new Error('yok: ' + d)); document.body.append(s); });
+(async () => {
+  if (kip === 'yontu') { await yukle('deneme-yontu.js'); return; }
+  for (const d of ['gorsel.js', 'doku.js', 'doku-koy.js', 'gok.js', 'insan-veri.js', 'insan.js']) await yukle('../' + d); await yukle('deneme-insan.js');
+})().catch(e => { HATA.push(String(e)); window.HAZIR = 2; });
+</script></body></html>

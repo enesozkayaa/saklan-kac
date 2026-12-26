@@ -554,7 +554,7 @@ const Harita = (() => {
     }
     for (const d of D) { if (y + h > d.y0 && y < d.y1 && Math.hypot(x - d.x, z - d.z) < d.r + r) return true; }
     for (const d of SH_KATI) { if (y + h > d.y && y < d.y + d.h && Math.hypot(x - d.x, z - d.z) < d.r * 0.8 + r) return true; }
-    if (esyalar) for (const e of esyalar) { if (e === haric) continue; if (y + h > e.y + 0.001 && y < e.y + e.h - 0.001 && Math.hypot(x - e.x, z - e.z) < e.r + r) return true; }
+    if (esyalar) for (const e of esyalar) { if (e === haric) continue; const L = e.p; for (let i = 0; i < (L ? L.length : 1); i++) { const q = L ? L[i] : e; if (y + h > q.y + 0.001 && y < q.y + q.h - 0.001 && Math.hypot(x - q.x, z - q.z) < q.r + r) return true; } }
     return x < SINIR.x0 + r || x > SINIR.x1 - r || z < SINIR.z0 + r || z > SINIR.z1 - r;
   }
 
@@ -616,7 +616,7 @@ const Harita = (() => {
     let zemin = SINIR.y0;
     for (const k of K) if (k.y1 <= y && x > k.x0 - r && x < k.x1 + r && z > k.z0 - r && z < k.z1 + r) zemin = Math.max(zemin, k.y1);
     for (const d of D) if (d.y1 <= y && Math.hypot(x - d.x, z - d.z) < d.r + r) zemin = Math.max(zemin, d.y1);
-    if (esyalar) for (const e of esyalar) if (e !== haric && e.y + e.h <= y && Math.hypot(x - e.x, z - e.z) < e.r + r) zemin = Math.max(zemin, e.y + e.h);
+    if (esyalar) for (const e of esyalar) if (e !== haric) { const L = e.p; for (let i = 0; i < (L ? L.length : 1); i++) { const q = L ? L[i] : e; if (q.y + q.h <= y && Math.hypot(x - q.x, z - q.z) < q.r + r) zemin = Math.max(zemin, q.y + q.h); } }
     return zemin;
   }
   // (x, z) noktasını engellerden dışarı iter; ayağın altındaki zemini ve kafanın üstündeki tavanı bulur.
@@ -643,7 +643,7 @@ const Harita = (() => {
     };
     D.forEach(d => daire(d.x, d.z, d.r, d.y0, d.y1, basamak));
     SH_KATI.forEach(d => daire(d.x, d.z, d.r * 0.8, d.y, d.y + d.h, 0.05));
-    if (H) for (const e of H.esyalar) { if (e !== haric) daire(e.x, e.z, e.r, e.y, e.y + e.h, Math.min(basamak, e.h * 0.6)); }
+    if (H) for (const e of H.esyalar) if (e !== haric) { if (e.p) for (const q of e.p) daire(q.x, q.z, q.r, q.y, q.y + q.h, Math.min(basamak, q.h * 0.6)); else daire(e.x, e.z, e.r, e.y, e.y + e.h, Math.min(basamak, e.h * 0.6)); }
     x = Math.max(SINIR.x0 + r, Math.min(SINIR.x1 - r, x));
     z = Math.max(SINIR.z0 + r, Math.min(SINIR.z1 - r, z));
     return { x, z, zemin, tavan };
@@ -738,11 +738,28 @@ const Harita = (() => {
     for (let i = 0; i < 3; i++) { if (Math.abs(d[i]) < 1e-9) continue; dene(((d[i] > 0 ? hi[i] : lo[i]) - o[i]) / d[i], 'duvar', null); }
     for (const k of K) if (k.m !== 'gecirgen') dene(kutuIsin(o, d, k), 'mobilya', k);
     for (const m of D) dene(silindirIsin(o, d, m.x, m.y0, m.z, m.r, m.y1 - m.y0), 'mobilya', m);
-    if (H) for (const e of H.esyalar) dene(silindirIsin(o, d, e.x, e.y, e.z, e.r, e.h), 'esya', e);
+    if (H) for (const e of H.esyalar) { if (e.p) for (const q of e.p) dene(silindirIsin(o, d, q.x, q.y, q.z, q.r, q.h), 'esya', e); else dene(silindirIsin(o, d, e.x, e.y, e.z, e.r, e.h), 'esya', e); }
     if (susler) for (const s of SH) if (s.r > 0 && (susler === 'secim' || !s.vurulmaz)) dene(silindirIsin(o, d, s.x, s.y, s.z, s.r, s.h), 'sus', s);
     for (const h of hedefler) dene(silindirIsin(o, d, h.x, h.y, h.z, h.r, h.h), h.tip, h.ref);
     en.nokta = [o[0] + d[0] * en.t, o[1] + d[1] * en.t, o[2] + d[2] * en.t];
     return en;
+  }
+
+  // Işının çarptığı yüzeyin dışa bakan yönü
+  function yuzeyYonu(r, d) {
+    const p = r.nokta;
+    if (r.tip === 'mobilya' && r.ref && r.ref.x0 !== undefined) {
+      const k = r.ref, f = [[Math.abs(p[0] - k.x0), [-1, 0, 0]], [Math.abs(p[0] - k.x1), [1, 0, 0]], [Math.abs(p[1] - k.y0), [0, -1, 0]], [Math.abs(p[1] - k.y1), [0, 1, 0]], [Math.abs(p[2] - k.z0), [0, 0, -1]], [Math.abs(p[2] - k.z1), [0, 0, 1]]];
+      return f.sort((a, b) => a[0] - b[0])[0][1];
+    }
+    if (r.tip === 'duvar') { const i = [0, 1, 2].sort((a, b) => Math.abs(d[b]) - Math.abs(d[a]))[0]; const n = [0, 0, 0]; n[i] = -Math.sign(d[i]); return n; }
+    let q = r.ref; if (q && q.p) q = q.p.reduce((a, b) => (Math.hypot(b.x - p[0], b.z - p[2]) < Math.hypot(a.x - p[0], a.z - p[2]) ? b : a));
+    if (q && q.x !== undefined && q.z !== undefined) {
+      const top = q.y1 ?? ((q.y || 0) + (q.h || 0));
+      if (Math.abs(p[1] - top) < 0.03) return [0, 1, 0];
+      const L = Math.hypot(p[0] - q.x, p[2] - q.z) || 1; return [(p[0] - q.x) / L, 0, (p[2] - q.z) / L];
+    }
+    return [0, 1, 0];
   }
 
   // Oyuncunun vurulabilir silindiri: tur -1 = cadı
@@ -763,7 +780,7 @@ const Harita = (() => {
     return x < -6 ? '🛏️ Yatak odası' : x > 6 ? '⚗️ Simya odası' : '🪜 Üst kat';
   }
 
-  return { GEN, DER, TAVAN, KAT1, KAT1_ALT, CATI, CATI_ALT, BODRUM, SINIR, EV, TURLER, TUR_NO, KUTULAR: K, DAIRELER: D, MOB, DIREK, ASKI, ASKILIK, GOLET, MEZAR, MESE, BOD, BOD_DELIK, UST_DELIK, CATI_DELIK, YUZEYLER: Y, SUSLER: S, SUS_HEDEF: SH, KAPI, KULUBE, SUS_TUR, BOY_CADI, R_CADI, BOY_ASCI, R_ASCI, rastgele, uret, hareket, zeminBul, sigar, carpar, isin, govde, carpR, firlat, bolge };
+  return { GEN, DER, TAVAN, KAT1, KAT1_ALT, CATI, CATI_ALT, BODRUM, SINIR, EV, TURLER, TUR_NO, KUTULAR: K, DAIRELER: D, MOB, DIREK, ASKI, ASKILIK, GOLET, MEZAR, MESE, BOD, BOD_DELIK, UST_DELIK, CATI_DELIK, YUZEYLER: Y, SUSLER: S, SUS_HEDEF: SH, KAPI, KULUBE, SUS_TUR, BOY_CADI, R_CADI, BOY_ASCI, R_ASCI, rastgele, uret, hareket, zeminBul, sigar, carpar, isin, govde, carpR, firlat, yuzeyYonu, bolge };
 })();
 
 if (typeof module !== 'undefined') module.exports = Harita;

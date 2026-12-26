@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Geliştirme sayfası: esya3b.js'teki eşya modellerini ızgara hâlinde gösterir. Oyunun parçası değil. -->
+<html lang="tr">
+<head>
+<meta charset="utf-8"><title>Eşya deneme</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#222;color:#fff;font:13px system-ui}canvas{position:fixed;left:0;top:0}#sahne{z-index:1}#pano{z-index:5}</style>
+</head>
+<body>
+<canvas id="sahne"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+<script>
+// Kullanım: deneme-esya3b.html?saat=ikindi&hucre=700   (cek.mjs ile: --hazir "window.HAZIR" --js "await foto('ad', ['elma','havuc'], { sutun: 4 })")
+const Q = new URLSearchParams(location.search), HW = +(Q.get('hucre') || 640), HH = Math.round(HW * +(Q.get('oran') || 1));
+const EKW = innerWidth, EKH = innerHeight; for (const [a, f] of [['innerWidth', () => HW], ['innerHeight', () => HH], ['devicePixelRatio', () => 1]]) Object.defineProperty(window, a, { get: f, set() { }, configurable: true });
+const dosya = ['gorsel.js', 'doku.js', 'doku-koy.js', 'gok.js', 'sekil.js', 'isik.js', 'alet.js', 'agac.js', 'esyalar.js', 'esya3b.js'];
+(async () => {
+  for (const d of dosya) await new Promise((r, h) => { const s = document.createElement('script'); s.src = '../' + d + '?v=' + Date.now(); s.onload = r; s.onerror = () => { console.error('yüklenemedi ' + d); r(); }; document.body.append(s); });
+  const s = document.createElement('script'); s.src = 'deneme-esya3b.js?v=' + Date.now(); document.body.append(s);
+})();
+</script>
+</body>
+</html>
