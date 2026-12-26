@@ -1,128 +1,256 @@
 // =============================================================
-// SaklanKaç - oyun sesleri (hepsi kodla üretilir, dosya yok)
-// Konumlu sesler: uzaktaki ses kısık, sağdaki ses sağ kulaktan gelir.
+// SaklanKaç - SESLER. Ses dosyası yok: hepsi hesaplanır (arka planda, ayrı bir iş parçacığında).
+// Her ses yerinden gelir: uzaktaysa kısık ve boğuk, başka kattaysa döşemenin altından, evin içindeyse yankılı.
+// Cadı ıslığı ve kahkahası, domates, kırılan cam ve porselen, kedi, büyü, kule çanı, kaynayan kazan, yağmur, kuşlar;
+// menüde kendi bestemiz üç vuruşlu bir müzik kutusu. Atölye, Kümes Soygunu oyunumuzunkiyle aynı.
+// Sesli sohbet ayrı: ag.js. İkisi aynı ses bağlamını kullanır (Ag.ctxAl).
 // =============================================================
 
 const Ses = (() => {
-  let ctx = null, ana = null, acik = true;
-  const dinleyici = { x: 0, z: 0, yaw: 0 };
-  try { acik = localStorage.getItem('sk.ses') !== '0'; } catch (e) { }
-  function baslat() {
-    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); ana = ctx.createGain(); ana.gain.value = acik ? 0.5 : 0; ana.connect(ctx.destination); } catch (e) { return; } }
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  // ================= 1) Ses fabrikası: ad → örnekler. Worker'da da çalışır, dışarıdan hiçbir şey kullanmaz =================
+  function fabrika() {
+    const PI2 = Math.PI * 2; let tohum = 0; const rast = () => { if (!tohum) return Math.random(); tohum = (tohum * 48271) % 2147483647; return tohum / 2147483647; }, rs = (a = 1, b = 0) => b + rast() * (a - b), rn = a => (rast() - 0.5) * 2 * a;
+    const bos = (sn, sr) => new Float32Array(Math.max(1, sn * sr | 0)), son = (a, s) => t => a * Math.exp(-t / s), can = (a, u) => t => (t < u ? a * Math.sin(Math.PI * t / u) ** 2 : 0), ara = (L, t) => { for (let i = 1; i < L.length; i++) if (t < L[i][0]) { const [a, x] = L[i - 1], [b, y] = L[i]; return x + (y - x) * (t - a) / (b - a); } return L[L.length - 1][1]; };
+    // titreşen cisim: L = [oran, güç, sönme sn] (her kip kendi hızında söner)
+    function kip(d, sr, bas, f0, L, g = 1) { bas = Math.max(0, bas * sr | 0); for (const [k, a, s] of L) { const f = f0 * k; if (f > sr * 0.45) continue; const w = PI2 * f / sr, r = Math.exp(-1 / (s * sr)), c = 2 * r * Math.cos(w), r2 = r * r, bit = Math.min(d.length, bas + s * sr * 8 | 0); let y1 = Math.sin(w) * a * g, y2 = 0; for (let i = bas; i < bit; i++) { d[i] += y1; const y = c * y1 - r2 * y2; y2 = y1; y1 = y; } } }
+    // süzülmüş gürültü. tip: 'al' alçak geçiren, 'yu' yüksek geçiren, 'ba' bant · f ve g zamana bağlı olabilir
+    function gur(d, sr, bas, sn, o) { let l = 0, b = 0; const F = typeof o.f === 'function' ? o.f : () => o.f, G = o.g, q = 1 / (o.q || 0.8), i0 = Math.max(0, bas * sr | 0), n = Math.min(d.length - i0, sn * sr | 0); for (let i = 0; i < n; i++) { const t = i / sr, w = 2 * Math.sin(Math.PI * Math.min(0.22, F(t) / sr)), x = rast() * 2 - 1; l += w * b; const h = x - l - q * b; b += w * h; d[i0 + i] += (o.tip === 'al' ? l : o.tip === 'yu' ? h : b) * G(t); } }
+    // perdesi kayan sinüs
+    function sin(d, sr, bas, sn, f, g) { let p = 0; const i0 = Math.max(0, bas * sr | 0), n = Math.min(d.length - i0, sn * sr | 0); for (let i = 0; i < n; i++) { const t = i / sr; p += PI2 * f(t) / sr; d[i0 + i] += Math.sin(p) * g(t); } }
+    // çekilen tel
+    function tel(d, sr, bas, f, g, s, yum = 0.5) { const n = Math.max(2, Math.round(sr / f)), b = new Float32Array(n); let e = 0; for (let i = 0; i < n; i++) { const x = rast() * 2 - 1; e += (x - e) * 0.6; b[i] = e; } let o_ = 0; for (const v of b) o_ += v / n; for (let i = 0; i < n; i++) b[i] -= o_; const r = Math.exp(-n / (s * sr)), i0 = Math.max(0, bas * sr | 0), bit = Math.min(d.length, i0 + s * sr * 6 | 0); let p = 0, o = 0; for (let i = i0; i < bit; i++) { const x = b[p]; d[i] += x * g; b[p] = (x * (1 - yum * 0.5) + o * yum * 0.5) * r; o = x; p = (p + 1) % n; } }
+    // gırtlak + ağız boşluğu: f0(t) perde, g(t) güç, F: [tını frekansı(t) ya da sayı, genişlik, güç], soluk: gürültü payı, puruz: perdedeki düzensizlik
+    function girtlak(d, sr, bas, sn, f0, g, F, soluk = 0.1, puruz = 0.02) {
+      const i0 = Math.max(0, bas * sr | 0), n = Math.min(d.length - i0, sn * sr | 0), R = F.map(() => [0, 0]); let p = 0, h = 0, on = 0; for (let i = 0; i < n; i++) {
+        const t = i / sr; if (!(i & 31)) h += (rast() - 0.5) * puruz - h * 0.12; p += f0(t) * (1 + h) / sr; if (p >= 1) p -= 1; const saw = p < 0.62 ? Math.sin(Math.PI * p / 0.62) ** 2 : 0, x = (saw - on) * 9 + (rast() * 2 - 1) * soluk * (0.35 + saw); on = saw; let y = 0;
+        for (let k = 0; k < F.length; k++) { const f = typeof F[k][0] === 'function' ? F[k][0](t) : F[k][0], r = Math.exp(-Math.PI * F[k][1] / sr), c = 2 * r * Math.cos(PI2 * f / sr), q = R[k], v = x * (1 - r) + c * q[0] - r * r * q[1]; q[1] = q[0]; q[0] = v; y += v * F[k][2]; } d[i0 + i] += y * g(t);
+      }
+    }
+    const doy = (d, k, esit) => { let e = 1; if (esit) { e = 1e-9; for (const v of d) e = Math.max(e, Math.abs(v)); } for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * k / e); };
+    function alcak(d, sr, f) { const k = 1 - Math.exp(-PI2 * f / sr), y = new Float32Array(d.length); let a = 0, b = 0; for (let i = 0; i < d.length; i++) { a += (d[i] - a) * k; b += (a - b) * k; y[i] = b; } return y; }
+    // duvarlardan, tepelerden dönen ses: L = [gecikme sn, güç, tiz sınırı]
+    function yanki(d, sr, L) { const a = d.slice(); for (const [s, g, f] of L) { const y = alcak(a, sr, f), k = s * sr | 0; for (let i = d.length - 1; i >= k; i--) d[i] += y[i - k] * g; } }
+    function bitir(d, sr, sn = 0.02) { const s = Math.min(d.length, sn * sr | 0); for (let i = 0; i < s; i++) d[d.length - 1 - i] *= i / s; return d; }
+    // dikişsiz döngü: sondaki parça başa karışır
+    function halka(d, sr, sn = 0.5) { const m = sn * sr | 0, n = d.length - m, y = d.slice(0, n); for (let i = 0; i < m; i++) { const q = i / m * Math.PI / 2; y[i] = d[i] * Math.sin(q) + d[n + i] * Math.cos(q); } return y; }
+    function dalga(n, sr, hz) { const m = Math.max(3, Math.round(n / sr * hz)), v = Float32Array.from({ length: m }, () => rast() + rast() + rast() - 1.5); return i => { const x = i / n * m, a = x | 0, t = x - a, s = t * t * (3 - 2 * t); return v[a % m] + (v[(a + 1) % m] - v[a % m]) * s; }; }
+    const ZIL = [[1, 1, 0.42], [2.0, 0.42, 0.26], [2.98, 0.30, 0.17], [4.2, 0.18, 0.10], [5.43, 0.10, 0.05]];
+    const saz = (d, sr, t, f, g, s = 0.30) => { tel(d, sr, t, f * 0.9985, g, s, 0.38); tel(d, sr, t + 0.004, f * 1.0015, g * 0.85, s, 0.38); tel(d, sr, t + 0.007, f / 2, g * 0.42, s * 1.2, 0.5); gur(d, sr, t, 0.012, { tip: 'ba', f: 2600, q: 1.2, g: son(0.10 * g, 0.003) }); };
+    const dum = (d, sr, t, g) => { sin(d, sr, t, 0.5, q => 58 + 62 * Math.exp(-q / 0.022), son(1.3 * g, 0.11)); gur(d, sr, t, 0.12, { tip: 'al', f: 520, g: son(0.9 * g, 0.018) }); }, tek = (d, sr, t, g) => { kip(d, sr, t, 410, [[1, 0.7, 0.020], [1.6, 0.5, 0.014], [2.9, 0.35, 0.008]], g); gur(d, sr, t, 0.05, { tip: 'yu', f: 1900, g: son(0.8 * g, 0.006) }); };
+    const tane = (d, sr, n, t0, t1, a, b, g0, g1, uz = 0.005) => { for (let i = 0; i < n; i++) gur(d, sr, t0 + (t1 - t0) * rast(), uz * 1.6, { tip: 'ba', f: rs(b, a), q: 1.4, g: can(rs(g1, g0), rs(uz, uz * 0.4)) }); };
+    const T = {
+      // ---------- Cadılar ----------
+      // insan ıslığı: tek saf ton; notalar arasında kayar, uzun notada titrer, üstünde nefes hışırtısı. N = [frekans, süre, kayacağı frekans]
+      islikYap(sr, N) {
+        let sn = 0.12; for (const n of N) sn += n[1]; const d = bos(sn, sr); let p = 0, f = N[0][0], g = 0, k = 0, t1 = 0.02, h = 0, l = 0, b = 0; const lf = rast() * 6.28, kf = 1 - Math.exp(-1 / (0.011 * sr)), k1 = 1 - Math.exp(-1 / (0.012 * sr)), k2 = 1 - Math.exp(-1 / (0.018 * sr));
+        for (let i = 0; i < d.length; i++) {
+          const t = i / sr; while (k < N.length - 1 && t >= t1 + N[k][1]) { t1 += N[k][1]; k++; } const [f0, s, f1] = N[k], q = Math.max(0, Math.min(1, (t - t1) / s)), hf = f1 ? f0 * Math.pow(f1 / f0, Math.min(1, q / 0.9)) : f0, hg = t < 0.02 || q >= 1 ? 0 : q > 1 - 0.05 / s ? 0.30 : 1;
+          f += (hf - f) * kf; g += (hg - g) * (hg > g ? k1 : k2); if (!(i & 63)) h += rn(0.0016) - h * 0.08; p += PI2 * f * (1 + h + Math.sin(lf + t * 34.5) * 0.011 * Math.min(1, q * s / 0.25)) / sr;
+          const w = 2 * Math.sin(Math.PI * Math.min(0.2, f * 1.15 / sr)); l += w * b; const hp = rast() * 2 - 1 - l - 0.5 * b; b += w * hp; d[i] = g * (Math.sin(p) + 0.06 * Math.sin(2 * p) + 0.02 * Math.sin(3 * p) + b * 0.10);
+        } return bitir(d, sr, 0.03);
+      },
+      islik0(sr) { return T.islikYap(sr, [[1050, 0.3, 2300], [1350, 0.08], [1500, 0.55, 900]]); },
+      islik1(sr) { return T.islikYap(sr, [[1568, 0.18], [1319, 0.18], [1175, 0.18], [1319, 0.18], [1568, 0.18], [1568, 0.18], [1568, 0.4]]); },
+      islik2(sr) { return T.islikYap(sr, [[1400, 0.2, 1900], [1250, 0.06], [1900, 0.45, 1300]]); },
+      islik3(sr) { return T.islikYap(sr, [[2100, 0.09, 2600], [2000, 0.09, 2500], [2200, 0.09, 2700], [1700, 0.3, 2300]]); },
+      kikir(sr) { const d = bos(1.6, sr), p = rs(1.12, 0.90), n = 7 + rast() * 3 | 0; let t = 0; for (let i = 0; i < n; i++) { const q = i / n, u = 0.085 + 0.03 * q, f = p * (640 - 250 * q + (i & 1 ? 40 : 0)); gur(d, sr, t, 0.03, { tip: 'ba', f: 1900, q: 0.8, g: can(0.25, 0.03) }); girtlak(d, sr, t + 0.012, u, s => f * (1.10 - 0.25 * s / u), can(1 - 0.45 * q, u), [[620 + 120 * (i & 1), 95, 1], [1750, 130, 0.6], [2750, 200, 0.28], [3900, 300, 0.12]], 0.16, 0.03); t += u + 0.045 + 0.02 * q; } return bitir(d, sr, 0.1); },
+      ciglik(sr) { const d = bos(1.15, sr), p = rs(1.08, 0.94); girtlak(d, sr, 0, 0.95, t => p * ara([[0, 430], [0.10, 760], [0.45, 690], [0.95, 330]], t) * (1 + 0.025 * Math.sin(t * 41)), t => ara([[0, 0], [0.04, 1], [0.6, 0.8], [0.95, 0]], t), [[t => 560 + 420 * Math.min(1, t / 0.08), 100, 1], [t => 1900 - 480 * Math.min(1, t / 0.1), 140, 0.6], [2850, 220, 0.3], [3900, 320, 0.14]], 0.14, 0.03); return bitir(d, sr, 0.15); },
+      ay(sr) { const d = bos(0.36, sr), p = rs(1.10, 0.92); girtlak(d, sr, 0, 0.32, t => p * ara([[0, 480], [0.06, 720], [0.32, 460]], t), t => ara([[0, 0], [0.02, 1], [0.16, 0.8], [0.32, 0]], t), [[t => 900 - 1500 * Math.max(0, t - 0.10), 100, 1], [t => 1450 + 4200 * Math.max(0, t - 0.10), 140, 0.6], [2850, 220, 0.28]], 0.14, 0.03); return bitir(d, sr, 0.04); },
+      hapsu(sr) { const d = bos(1.1, sr), p = rs(1.1, 0.92); gur(d, sr, 0, 0.34, { tip: 'ba', f: t => 700 + 4400 * t, q: 1.1, g: t => (t < 0.30 ? 0.28 * Math.min(1, t / 0.25) : 0) }); girtlak(d, sr, 0.02, 0.26, t => p * (330 + 240 * t), can(0.35, 0.26), [[760, 110, 1], [1350, 150, 0.5], [2700, 240, 0.2]], 0.35, 0.02); girtlak(d, sr, 0.40, 0.09, () => p * 560, can(0.9, 0.09), [[820, 110, 1], [1400, 150, 0.5], [2750, 240, 0.2]], 0.2); gur(d, sr, 0.47, 0.24, { tip: 'ba', f: t => 2500 + 1300 * t, q: 0.7, g: t => 1.5 * Math.min(1, t / 0.006) * Math.exp(-t / 0.07) }); girtlak(d, sr, 0.52, 0.20, t => p * (470 - 600 * t), can(0.9, 0.20), [[360, 90, 1], [900, 120, 0.5], [2400, 240, 0.12]], 0.25, 0.03); return bitir(d, sr, 0.1); },
+      // ---------- Büyü ----------
+      sihirYap(sr, L) { const d = bos(1.15, sr); L.forEach((n, i) => kip(d, sr, i * 0.028 + rs(0.008), 880 * 2 ** (n / 12), [[1, 0.35, 0.16], [2.76, 0.16, 0.07], [5.4, 0.07, 0.03]])); tane(d, sr, 40, 0.05, 0.8, 5200, 9500, 0.03, 0.16, 0.004); return d; },
+      sihir(sr) { const d = T.sihirYap(sr, [0, 3, 7, 10, 12, 15, 19, 22, 24]); gur(d, sr, 0, 0.42, { tip: 'ba', f: t => 500 + 5200 * t, q: 1.6, g: can(0.5, 0.42) }); sin(d, sr, 0, 0.30, t => 150 + 420 * t, can(0.35, 0.30)); return bitir(d, sr, 0.2); },
+      sihirG(sr) { const d = T.sihirYap(sr, [24, 19, 15, 12, 7, 3, 0]); gur(d, sr, 0, 0.42, { tip: 'ba', f: t => 2800 - 5200 * t, q: 1.6, g: can(0.5, 0.42) }); return bitir(d, sr, 0.2); },
+      belir(sr) { const d = bos(0.5, sr); sin(d, sr, 0, 0.07, t => 260 + 2600 * t + 9000 * t * t, can(1, 0.07)); [0.07, 0.15].forEach((t, i) => kip(d, sr, t, [1175, 1568][i], [[1, 0.4, 0.09], [2.76, 0.16, 0.05]])); return bitir(d, sr, 0.08); },
+      pof(sr) { const d = bos(0.6, sr); gur(d, sr, 0, 0.5, { tip: 'al', f: t => 1800 * Math.exp(-t / 0.08) + 240, g: t => Math.min(1, t / 0.004) * 1.6 * Math.exp(-t / 0.07) }); sin(d, sr, 0, 0.12, t => 190 - 900 * t, son(0.6, 0.03)); tane(d, sr, 20, 0.03, 0.4, 2600, 7000, 0.02, 0.10, 0.005); return bitir(d, sr, 0.15); },
+      sersem(sr) { const d = bos(1.0, sr); sin(d, sr, 0, 0.9, t => 620 + 160 * Math.sin(t * 22) - 260 * t, t => 0.5 * Math.min(1, t / 0.03) * Math.exp(-t * 2.4)); for (let i = 0; i < 5; i++) kip(d, sr, 0.05 + i * 0.12, 1760 * (i & 1 ? 1.12 : 1), [[1, 0.2, 0.06], [2.76, 0.08, 0.03]]); return bitir(d, sr, 0.15); },
+      kopur(sr) { const d = bos(1.3, sr); for (let i = 0; i < 46; i++) { const t = 1.1 * rast() ** 1.5, f0 = rs(1500, 420), u = rs(0.030, 0.012); sin(d, sr, t, u, q => f0 * (1 + 22 * q), can(rs(0.35, 0.08) * (1 - t * 0.6), u)); } gur(d, sr, 0, 1.2, { tip: 'yu', f: 5200, g: t => 0.10 * Math.exp(-t / 0.4) }); return bitir(d, sr, 0.2); },
+      bulundu(sr) { const d = bos(1.5, sr); [659, 880, 1109, 1319].forEach((f, i) => kip(d, sr, i * 0.09, f, ZIL, 0.6 + i * 0.12)); return bitir(d, sr, 0.3); },
+      // ---------- Domates, tuzak, çan ----------
+      sap(sr) { const d = bos(0.55, sr); gur(d, sr, 0, 0.12, { tip: 'al', f: t => 3200 * Math.exp(-t / 0.018) + 380, g: son(2.2, 0.020) }); sin(d, sr, 0, 0.09, t => 62 + 120 * Math.exp(-t / 0.010), son(0.9, 0.018)); for (let i = 0; i < 6; i++) { const f0 = rs(1500, 800), u = rs(0.045, 0.02); gur(d, sr, 0.012 + i * 0.016 + rs(0.014), 0.05, { tip: 'ba', f: q => f0 + 9000 * q, q: 3.2, g: can(rs(0.55, 0.2), u) }); } for (let i = 0; i < 5; i++) { const f0 = rs(1100, 700); sin(d, sr, rs(0.45, 0.16), 0.03, q => f0 + 14000 * q, can(rs(0.16, 0.05), 0.022)); } return bitir(d, sr, 0.08); },
+      can(sr) { const d = bos(4.6, sr); kip(d, sr, 0, 262, [[0.5, 0.55, 2.2], [1, 0.75, 1.5], [1.19, 0.55, 1.2], [1.5, 0.30, 0.9], [2.0, 0.60, 0.8], [2.51, 0.28, 0.5], [2.66, 0.20, 0.42], [3.01, 0.22, 0.34], [4.17, 0.14, 0.2], [5.43, 0.09, 0.12]]); gur(d, sr, 0, 0.02, { tip: 'yu', f: 2400, g: son(0.9, 0.004) }); yanki(d, sr, [[0.21, 0.16, 1500], [0.47, 0.10, 900]]); return bitir(d, sr, 1); },
+      // ---------- Kiler kedisi ----------
+      miyavYap(sr, p, u) { const d = bos(u + 0.1, sr); girtlak(d, sr, 0, u, t => p * ara([[0, 470], [u * 0.25, 640], [u * 0.55, 610], [u, 400]], t) * (1 + 0.012 * Math.sin(t * 44)), t => ara([[0, 0], [0.05, 0.35], [u * 0.30, 1], [u * 0.6, 0.85], [u, 0]], t), [[t => ara([[0, 300], [u * 0.2, 420], [u * 0.45, 980], [u, 480]], t), 110, 1], [t => ara([[0, 1300], [u * 0.2, 2500], [u * 0.5, 1750], [u, 900]], t), 150, 0.7], [3400, 260, 0.3], [4600, 400, 0.12]], 0.10, 0.03); return bitir(d, sr, 0.06); },
+      miyav(sr) { return T.miyavYap(sr, rs(1.08, 0.88), rs(0.85, 0.62)); }, miyavK(sr) { return T.miyavYap(sr, rs(1.38, 1.18), rs(0.46, 0.34)); },
+      // ---------- Kaynayan kazan, menüdeki müzik kutusu (kendi bestemiz, üç vuruşlu) ----------
+      kazan(sr) { const d = bos(7, sr); gur(d, sr, 0, 7, { tip: 'al', f: 230, g: () => 0.35 }); for (let i = 0; i < 90; i++) { const t = rs(6.85), f0 = rs(330, 95), u = rs(0.10, 0.035), k = rs(14, 5); sin(d, sr, t, u, q => f0 * (1 + k * q), can(rs(0.9, 0.2), u)); if (rast() < 0.4) gur(d, sr, t + u * 0.8, 0.02, { tip: 'ba', f: rs(1800, 900), q: 2, g: can(rs(0.25, 0.05), 0.016) }); } return halka(d, sr, 0.6); },
+      kutu(sr) {
+        tohum = 4021; const V = 0.345, O_ = V * 3, n = Math.round(O_ * 16 * sr), d = bos(O_ * 16 + 3, sr), nota = (t, y, g, s = 0.62) => kip(d, sr, t + rs(0.006), 440 * 2 ** (y / 12), [[1, 1, s], [2.0, 0.12, s * 0.5], [4.02, 0.07, 0.10], [6.27, 0.16, 0.05]], g);
+        const E = [[[0, 0], [1, 3], [2, 7]], [[0, 8], [1, 7], [2, 3]], [[0, 2], [1, 5], [2, 11]], [[0, 12], [2, 7]], [[0, 8], [0.5, 7], [1, 8], [2, 12]], [[0, 10], [1, 8], [2, 5]], [[0, 7], [0.5, 5], [1, 7], [2, 8]], [[0, 7], [1.5, -1], [2, 2]], [[0, 0], [1, 3], [2, 7]], [[0, 8], [1, 7], [2, 3]], [[0, 5], [1, 8], [2, 14]], [[0, 15], [1, 14], [2, 12]], [[0, 11], [0.5, 12], [1, 14], [2, 11]], [[0, 12], [1, 8], [2, 5]], [[0, 3], [1, 2], [2, -1]], [[0, 0], [1.5, 12]]];
+        const A = [-24, -9, -5], F = [-16, -12, -9], M = [-17, -10, -7], R = [-19, -12, -7], C = [-21, -14, -5], K = [A, F, M, A, F, R, C, M, A, F, R, A, M, R, M, A]; E.forEach((o, i) => { const t = i * O_; o.forEach(([v, y]) => nota(t + v * V, y + 12, v ? 0.42 : 0.55)); nota(t, K[i][0] + 12, 0.34, 0.9); for (const v of [1, 2]) { nota(t + v * V, K[i][1] + 12, 0.13, 0.35); nota(t + v * V + 0.004, K[i][2] + 12, 0.13, 0.35); } for (let v = 0; v < 6; v++) gur(d, sr, t + v * V / 2, 0.01, { tip: 'ba', f: 3800, q: 2, g: son(0.030, 0.002) }); });
+        const y = d.slice(0, n); for (let i = n; i < d.length; i++) y[i - n] += d[i]; tohum = 0; return y;
+      },
+      // ---------- Eşyalar, adımlar, doğa ----------
+      sekme(sr) { const d = bos(0.34, sr), f0 = rs(3300, 2300), f1 = rs(1100, 700); let p = 0, h = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, q = t / 0.34; if (!(i & 31)) h += rn(0.03) - h * 0.05; p += PI2 * (f1 + (f0 - f1) * Math.exp(-q * 2.4)) * (1 + h) / sr; d[i] = Math.sin(p + 0.9 * Math.sin(p * 0.5)) * Math.min(1, t / 0.004) * Math.exp(-q * 3.8); } gur(d, sr, 0, 0.3, { tip: 'ba', f: t => 2600 * Math.exp(-t * 3) + 700, q: 3, g: son(0.35, 0.08) }); return bitir(d, sr, 0.08); },
+      tahta(sr) { const d = bos(0.28, sr), k = rs(1.15, 0.85); gur(d, sr, 0, 0.02, { tip: 'yu', f: 1300, g: son(1.3, 0.003) }); kip(d, sr, 0, 290 * k, [[1, 1, 0.034], [1.62, 0.8, 0.026], [2.7, 0.6, 0.016], [4.4, 0.4, 0.010], [7.1, 0.25, 0.006]]); for (let i = 0; i < 7; i++) kip(d, sr, 0.03 + rs(0.18), rs(3200, 1400), [[1, rs(0.12, 0.04), 0.006]]); return bitir(d, sr, 0.05); },
+      tas(sr) { const d = bos(0.32, sr); gur(d, sr, 0, 0.03, { tip: 'yu', f: 2200, g: son(1.6, 0.0035) }); kip(d, sr, 0, rs(1500, 1100), [[1, 0.6, 0.010], [2.3, 0.5, 0.007], [3.9, 0.3, 0.004]]); for (let i = 0; i < 14; i++) kip(d, sr, 0.03 + 0.26 * rast() ** 1.4, rs(5200, 2200), [[1, rs(0.16, 0.03), 0.005]]); return bitir(d, sr, 0.06); },
+      toprak(sr) { const d = bos(0.34, sr); sin(d, sr, 0, 0.12, t => 70 + 90 * Math.exp(-t / 0.012), son(1, 0.024)); gur(d, sr, 0, 0.1, { tip: 'al', f: 800, g: son(1.3, 0.018) }); tane(d, sr, 30, 0.05, 0.30, 1200, 3600, 0.04, 0.20, 0.006); return bitir(d, sr, 0.06); },
+      metal(sr) { const d = bos(0.5, sr), k = rs(1.2, 0.85); kip(d, sr, 0, 760 * k, [[1, 0.6, 0.08], [1.51, 0.7, 0.10], [2.63, 1, 0.09], [3.42, 0.6, 0.06], [4.95, 0.5, 0.04], [6.8, 0.3, 0.025]]); gur(d, sr, 0, 0.01, { tip: 'yu', f: 2500, g: son(1.3, 0.002) }); return bitir(d, sr, 0.08); },
+      cam(sr) { const d = bos(0.75, sr); gur(d, sr, 0, 0.03, { tip: 'yu', f: 3500, g: son(1.1, 0.004) }); for (let i = 0; i < 44; i++) { const t = 0.6 * rast() ** 2; kip(d, sr, t, rs(8200, 2400), [[1, rs(0.5, 0.08) * (1 - t * 1.4), rs(0.030, 0.007)], [1.41, 0.12, 0.010]]); } return bitir(d, sr, 0.08); },
+      canak(sr) { const d = bos(0.6, sr); gur(d, sr, 0, 0.02, { tip: 'yu', f: 1800, g: son(1, 0.003) }); kip(d, sr, 0, rs(820, 640), [[1, 0.9, 0.016], [1.71, 0.7, 0.013], [2.9, 0.4, 0.009]]); for (let i = 0; i < 20; i++) { const t = 0.03 + 0.5 * rast() ** 1.8; kip(d, sr, t, rs(4200, 1300), [[1, rs(0.38, 0.06) * (1 - t * 1.5), rs(0.016, 0.005)], [1.63, 0.14, 0.007]]); } return bitir(d, sr, 0.08); },
+      kumas(sr) { const d = bos(0.14, sr); gur(d, sr, 0, 0.14, { tip: 'al', f: 1000, g: son(1, 0.018) }); sin(d, sr, 0, 0.12, t => 58 + 70 * Math.exp(-t / 0.012), son(0.9, 0.022)); return bitir(d, sr, 0.03); },
+      yaprak(sr) { const d = bos(0.42, sr); tane(d, sr, 70, 0, 0.38, 2200, 7200, 0.10, 0.75, 0.007); gur(d, sr, 0, 0.4, { tip: 'yu', f: 3200, g: can(0.10, 0.4) }); return bitir(d, sr, 0.06); },
+      kiriktas(sr) { const d = bos(0.16, sr); kip(d, sr, 0, rs(3200, 1700), [[1, 1, 0.009], [1.7, 0.6, 0.007], [2.9, 0.3, 0.004]]); kip(d, sr, rs(0.07, 0.04), rs(3000, 2000), [[1, 0.35, 0.007]]); return bitir(d, sr, 0.03); },
+      top(sr) { const d = bos(0.22, sr); sin(d, sr, 0, 0.2, t => 92 + 60 * Math.exp(-t / 0.010), son(1.1, 0.030)); kip(d, sr, 0, 370 * rs(1.06, 0.95), [[1, 0.5, 0.030], [2.05, 0.2, 0.018]]); gur(d, sr, 0, 0.02, { tip: 'ba', f: 1400, q: 0.8, g: son(0.5, 0.004) }); return bitir(d, sr, 0.05); },
+      tahtacik(sr) { const d = bos(0.12, sr); kip(d, sr, 0, rs(980, 640), [[1, 1, 0.014], [1.84, 0.6, 0.009], [3.3, 0.3, 0.005]]); gur(d, sr, 0, 0.01, { tip: 'yu', f: 2200, g: son(0.6, 0.0015) }); return bitir(d, sr, 0.03); },
+      yumusak(sr) { const d = bos(0.16, sr); gur(d, sr, 0, 0.15, { tip: 'al', f: 480, g: can(1.4, 0.10) }); sin(d, sr, 0, 0.1, t => 56 + 30 * Math.exp(-t / 0.015), son(0.8, 0.022)); return bitir(d, sr, 0.03); },
+      kabak(sr) { const d = bos(0.24, sr); kip(d, sr, 0, 168 * rs(1.12, 0.92), [[1, 1.1, 0.030], [2.13, 0.45, 0.018], [3.6, 0.2, 0.009]]); gur(d, sr, 0, 0.06, { tip: 'al', f: 700, g: son(0.9, 0.010) }); return bitir(d, sr, 0.05); },
+      kova(sr) { const d = bos(0.85, sr), k = rs(1.08, 0.94); kip(d, sr, 0, 330 * k, [[1, 0.6, 0.14], [1.58, 0.8, 0.18], [2.46, 0.9, 0.15], [3.61, 0.6, 0.10], [5.2, 0.4, 0.06], [7.4, 0.2, 0.03]]); gur(d, sr, 0, 0.01, { tip: 'yu', f: 2000, g: son(1.2, 0.002) }); kip(d, sr, 0.09, 900, [[1, 0.25, 0.03], [2.7, 0.2, 0.03]]); return bitir(d, sr, 0.15); },
+      hasir(sr) { const d = bos(0.2, sr); gur(d, sr, 0, 0.08, { tip: 'al', f: 700, g: son(0.8, 0.014) }); tane(d, sr, 24, 0, 0.16, 1500, 4600, 0.1, 0.7, 0.004); return bitir(d, sr, 0.04); },
+      saksi(sr) { const d = bos(0.22, sr); kip(d, sr, 0, rs(700, 560), [[1, 1, 0.028], [1.66, 0.6, 0.020], [2.72, 0.35, 0.012]]); gur(d, sr, 0, 0.015, { tip: 'yu', f: 1600, g: son(0.8, 0.003) }); return bitir(d, sr, 0.04); },
+      kasa(sr) { const d = bos(0.34, sr); kip(d, sr, 0, 175 * rs(1.12, 0.9), [[1, 1.1, 0.040], [1.7, 0.8, 0.030], [2.9, 0.5, 0.018], [4.6, 0.3, 0.010]]); for (let i = 0; i < 6; i++) kip(d, sr, 0.02 + rs(0.2), rs(1300, 520), [[1, rs(0.35, 0.1), 0.010], [2.1, 0.12, 0.006]]); gur(d, sr, 0, 0.02, { tip: 'yu', f: 1200, g: son(0.9, 0.004) }); return bitir(d, sr, 0.06); },
+      kitap(sr) { const d = bos(0.14, sr); gur(d, sr, 0, 0.1, { tip: 'al', f: 1600, g: son(1.3, 0.009) }); sin(d, sr, 0, 0.1, t => 84 + 60 * Math.exp(-t / 0.01), son(0.8, 0.018)); tane(d, sr, 8, 0.02, 0.10, 2000, 5000, 0.05, 0.2, 0.006); return bitir(d, sr, 0.03); },
+      sise(sr) { const d = bos(0.42, sr), k = rs(1.12, 0.9); kip(d, sr, 0, 1980 * k, [[1, 1, 0.075], [2.32, 0.6, 0.055], [3.9, 0.3, 0.030], [5.7, 0.15, 0.015]]); if (rast() < 0.7) kip(d, sr, rs(0.10, 0.05), 2060 * k, [[1, 0.35, 0.05], [2.32, 0.2, 0.03]]); return bitir(d, sr, 0.08); },
+      teneke(sr) { const d = bos(0.4, sr); let t = 0, a = 1; while (t < 0.3) { kip(d, sr, t, 1180 * rs(1.06, 0.95), [[1, 0.6, 0.022], [1.47, 0.7, 0.030], [2.63, 0.8, 0.024], [4.1, 0.4, 0.014]], a); t += 0.09 * a + 0.012; a *= 0.55; } return bitir(d, sr, 0.05); },
+      kalas(sr) { const d = bos(0.55, sr); for (const [t, g] of [[0, 1], [rs(0.17, 0.10), 0.6], [rs(0.30, 0.24), 0.28]]) { kip(d, sr, t, 158 * rs(1.1, 0.92), [[1, 1, 0.045], [2.76, 0.8, 0.032], [5.4, 0.45, 0.016], [8.9, 0.25, 0.008]], g); gur(d, sr, t, 0.02, { tip: 'yu', f: 1100, g: son(1.1 * g, 0.004) }); } return bitir(d, sr, 0.08); },
+      sicrat(sr) { const d = bos(0.6, sr); gur(d, sr, 0, 0.35, { tip: 'ba', f: t => 700 + 2600 * Math.min(1, t / 0.10), q: 0.7, g: t => Math.min(1, t / 0.008) * 1.2 * Math.exp(-t / 0.07) }); for (let i = 0; i < 14; i++) { const f = rs(1700, 520); sin(d, sr, 0.04 + 0.5 * rast() ** 1.6, 0.05, t => f * (1 + 9 * t), can(rs(0.30, 0.06), rs(0.045, 0.015))); } return bitir(d, sr, 0.08); },
+      kabakpatla(sr) { const d = bos(0.6, sr); gur(d, sr, 0, 0.25, { tip: 'al', f: t => 2600 * Math.exp(-t / 0.05) + 260, g: son(1.8, 0.040) }); kip(d, sr, 0, 150, [[1, 1.1, 0.03]]); for (let i = 0; i < 9; i++) gur(d, sr, 0.03 + rs(0.4), 0.05, { tip: 'ba', f: t => 380 + 5200 * t, q: 2.2, g: can(rs(0.7, 0.2), 0.045) }); return bitir(d, sr, 0.08); },
+      kasakir(sr) { const d = bos(0.7, sr); for (let i = 0; i < 7; i++) { const t = i ? rs(0.42, 0.01) : 0, g = i ? rs(0.7, 0.25) : 1; gur(d, sr, t, 0.03, { tip: 'yu', f: 1100, g: son(1.5 * g, 0.005) }); kip(d, sr, t, rs(520, 200), [[1, 1, 0.026], [1.9, 0.7, 0.018], [3.4, 0.5, 0.010]], g); } tane(d, sr, 26, 0.05, 0.6, 1400, 4200, 0.05, 0.4, 0.005); return bitir(d, sr, 0.1); },
+      patiot(sr) { const d = bos(0.11, sr); gur(d, sr, 0, 0.05, { tip: 'al', f: 380, g: can(0.9, 0.04) }); tane(d, sr, 12, 0.005, 0.09, 2400, 6200, 0.05, 0.35, 0.007); return bitir(d, sr, 0.02); },
+      patitoprak(sr) { const d = bos(0.09, sr); sin(d, sr, 0, 0.05, t => 90 + 40 * Math.exp(-t / 0.01), son(0.5, 0.012)); gur(d, sr, 0, 0.05, { tip: 'al', f: 520, g: son(0.9, 0.010) }); tane(d, sr, 9, 0.004, 0.06, 1200, 3600, 0.08, 0.35, 0.004); return bitir(d, sr, 0.02); },
+      patitahta(sr) { const d = bos(0.09, sr); kip(d, sr, 0, rs(190, 150), [[1, 0.9, 0.012], [2.4, 0.4, 0.007]]); for (let i = 0; i < 3; i++) kip(d, sr, rs(0.020), rs(4300, 2900), [[1, rs(0.35, 0.12), 0.0025]]); return bitir(d, sr, 0.02); },
+      patitas(sr) { const d = bos(0.07, sr); gur(d, sr, 0, 0.03, { tip: 'al', f: 700, g: son(0.7, 0.007) }); for (let i = 0; i < 3; i++) kip(d, sr, rs(0.018), rs(5200, 3400), [[1, rs(0.45, 0.15), 0.0022]]); return bitir(d, sr, 0.02); },
+      cekic(sr) { const d = bos(0.42, sr), k = rs(1.12, 0.92); kip(d, sr, 0, 1720 * k, [[1, 0.7, 0.020], [2.21, 0.8, 0.026], [3.6, 0.5, 0.016]]); kip(d, sr, 0, 215, [[1, 1.4, 0.030], [1.9, 0.9, 0.020], [3.1, 0.5, 0.012]]); gur(d, sr, 0, 0.012, { tip: 'yu', f: 1700, g: son(1.1, 0.002) }); return bitir(d, sr, 0.08); },
+      kapan(sr) { const d = bos(0.85, sr); gur(d, sr, 0, 0.03, { tip: 'yu', f: 1500, g: son(2, 0.004) }); kip(d, sr, 0, 610, [[1, 1, 0.05], [1.62, 1, 0.09], [2.77, 0.9, 0.08], [4.1, 0.6, 0.05], [6.2, 0.3, 0.02]]); kip(d, sr, 0, 120, [[1, 1.3, 0.025]]); kip(d, sr, 0.055, 690, [[1, 0.4, 0.05], [2.77, 0.4, 0.05]]); for (let i = 0; i < 12; i++) kip(d, sr, 0.12 + rs(0.45), rs(3600, 1700), [[1, rs(0.22, 0.05), 0.014], [1.6, 0.08, 0.008]]); return bitir(d, sr, 0.15); },
+      kapankur(sr) { const d = bos(0.72, sr); for (let i = 0; i < 7; i++) kip(d, sr, i * 0.062 + rs(0.008), 1500 + i * 40, [[1, 0.5, 0.007], [2.3, 0.35, 0.005]]); gur(d, sr, 0, 0.45, { tip: 'ba', f: t => 500 + 700 * t, q: 5, g: can(0.16, 0.45) }); kip(d, sr, 0.52, 880, [[1, 1, 0.020], [2.4, 0.8, 0.026], [4.2, 0.4, 0.014]]); return bitir(d, sr, 0.08); },
+      vicik(sr) { const d = bos(0.5, sr); for (let i = 0; i < 4; i++) { const t = i * 0.10 + rs(0.03), k = rs(1.2, 0.8); gur(d, sr, t, 0.12, { tip: 'ba', f: q => k * (420 + 900 * Math.sin(Math.PI * q / 0.12)), q: 4, g: can(1, 0.11) }); } for (let i = 0; i < 6; i++) { const f = rs(620, 240); sin(d, sr, rs(0.42), 0.05, t => f * (1 + 12 * t), can(0.35, 0.035)); } return bitir(d, sr, 0.06); },
+      kapia(sr) { const d = bos(0.95, sr); kip(d, sr, 0, 980, [[1, 0.7, 0.012], [2.2, 0.5, 0.010]]); kip(d, sr, 0.05, 320, [[1, 0.6, 0.018]]); const x = bos(0.95, sr); let t = 0.10; while (t < 0.86) { const hz = 46 + 105 * Math.sin(Math.PI * Math.min(1, (t - 0.1) / 0.7)) ** 2 + 18 * Math.sin(t * 37), a = Math.sin(Math.PI * (t - 0.1) / 0.78) ** 0.7 * rs(1, 0.45); kip(x, sr, t, 430, [[1, 0.8, 0.011], [1.97, 1, 0.009], [3.32, 0.8, 0.006], [5.0, 0.45, 0.004]], a); t += rs(1.10, 0.90) / hz; } for (let i = 0; i < d.length; i++) d[i] += x[i] * 0.42; return bitir(d, sr, 0.08); },
+      kapik(sr) { const d = bos(0.5, sr); kip(d, sr, 0, 82, [[1, 1.7, 0.055], [2.3, 1, 0.034], [4.6, 0.45, 0.014]]); gur(d, sr, 0, 0.06, { tip: 'al', f: 1200, g: son(1.4, 0.012) }); kip(d, sr, 0.055, 1150, [[1, 0.5, 0.014], [2.3, 0.45, 0.012]]); for (let i = 0; i < 5; i++) kip(d, sr, 0.03 + rs(0.12), rs(900, 420), [[1, 0.18, 0.012]]); return bitir(d, sr, 0.08); },
+      dusus(sr) { const d = bos(0.45, sr); for (const [b, g] of [[0, 1], [0.12, 0.5]]) { sin(d, sr, b, 0.2, t => 46 + 52 * Math.exp(-t / 0.02), son(1.3 * g, 0.038)); gur(d, sr, b, 0.2, { tip: 'al', f: 420, g: son(1.6 * g, 0.028) }); } gur(d, sr, 0.02, 0.38, { tip: 'ba', f: 1900, q: 0.7, g: t => 0.12 * Math.exp(-t / 0.10) }); return bitir(d, sr, 0.08); },
+      patla(sr) { const d = bos(2.0, sr); gur(d, sr, 0, 0.04, { tip: 'yu', f: 1500, g: son(1.2, 0.003) }); gur(d, sr, 0, 0.6, { tip: 'al', f: t => 2200 * Math.exp(-t / 0.04) + 300, g: son(2.2, 0.055) }); sin(d, sr, 0, 0.5, t => 42 + 90 * Math.exp(-t / 0.035), son(1.2, 0.10)); doy(d, 1.2); for (let i = 0; i < 46; i++) { const t = 0.12 + 1.0 * rast() ** 1.3; gur(d, sr, t, 0.012, { tip: 'yu', f: rs(5200, 2200), g: son(rs(0.7, 0.12) * (1.2 - t), 0.0022) }); } yanki(d, sr, [[0.21, 0.24, 1300], [0.39, 0.18, 900], [0.62, 0.12, 640]]); return bitir(d, sr, 0.4); },
+      citir(sr) { const d = bos(0.09, sr); for (let i = 0; i < 4; i++) gur(d, sr, rs(0.06), 0.02, { tip: 'yu', f: rs(6000, 2600), g: son(rs(1, 0.3), 0.0025) }); return bitir(d, sr, 0.01); },
+      kor(sr) { const d = bos(0.16, sr); gur(d, sr, 0, 0.04, { tip: 'ba', f: rs(3400, 1400), q: 1.2, g: son(1.6, 0.003) }); kip(d, sr, 0, rs(760, 420), [[1, 0.5, 0.008]]); for (let i = 0; i < 4; i++) gur(d, sr, rs(0.13, 0.02), 0.012, { tip: 'ba', f: rs(4600, 1800), q: 1.4, g: son(rs(0.6, 0.2), 0.002) }); return bitir(d, sr, 0.02); },
+      gok(sr) { const n = 5.2, d = bos(n, sr), a = dalga(d.length, sr, 5), b = dalga(d.length, sr, 1.6); if (rast() < 0.6) gur(d, sr, 0, 0.5, { tip: 'al', f: t => 1600 * Math.exp(-t / 0.10) + 200, g: t => Math.min(1, t / 0.01) * 1.6 * Math.exp(-t / 0.10) }); gur(d, sr, 0, n, { tip: 'al', f: t => 130 + 120 * Math.exp(-t / 0.8) + 40 * b(t * sr), q: 0.9, g: t => 2.4 * Math.min(1, t / 0.12) * Math.exp(-t / 1.5) * Math.max(0.05, 0.65 + 0.55 * a(t * sr)) }); return bitir(d, sr, 1.2); },
+      tisla(sr) { const d = bos(0.45, sr); gur(d, sr, 0, 0.45, { tip: 'ba', f: t => 4200 - 2000 * t, q: 0.9, g: t => Math.min(1, t / 0.02) * Math.max(0, 1 - t / 0.45) ** 0.8 }); girtlak(d, sr, 0.02, 0.3, () => 260, can(0.4, 0.3), [[1400, 300, 1], [2900, 500, 0.6]], 1.6, 0.25); return bitir(d, sr, 0.04); },
+      zipla(sr) { const d = bos(0.18, sr); gur(d, sr, 0, 0.18, { tip: 'ba', f: t => 700 + 1900 * t, q: 0.8, g: can(1, 0.16) }); sin(d, sr, 0, 0.06, t => 95 - 300 * t, son(0.6, 0.015)); return bitir(d, sr, 0.03); },
+      firt(sr) { const d = bos(0.36, sr); gur(d, sr, 0, 0.36, { tip: 'ba', f: t => 500 + 2600 * Math.sin(Math.PI * t / 0.36), q: 1.1, g: can(1, 0.34) }); return bitir(d, sr, 0.04); },
+      gobek(sr) { const d = bos(0.5, sr); sin(d, sr, 0, 0.4, t => 52 + 88 * Math.exp(-t / 0.03), son(1.4, 0.075)); gur(d, sr, 0, 0.2, { tip: 'al', f: 620, g: son(1.6, 0.030) }); gur(d, sr, 0, 0.3, { tip: 'ba', f: t => 400 + 1500 * t, q: 0.9, g: can(0.35, 0.3) }); return bitir(d, sr, 0.08); },
+      golge(sr) { const d = bos(1.2, sr); gur(d, sr, 0, 1.2, { tip: 'ba', f: t => 3600 * Math.exp(-t * 1.9) + 260, q: 4.5, g: t => Math.min(1, t / 0.12) * Math.exp(-t / 0.55) }); for (const [f, g] of [[330, 0.20], [494, 0.16], [741, 0.10]]) sin(d, sr, 0, 1.2, t => f * (1 - 0.42 * t / 1.2) * (1 + 0.006 * Math.sin(t * 31)), t => g * Math.min(1, t / 0.15) * Math.max(0, 1 - t / 1.2) * (0.7 + 0.3 * Math.sin(t * 43))); return bitir(d, sr, 0.2); },
+      golgec(sr) { return bitir(T.golge(sr).reverse(), sr, 0.06); },
+      lastik(sr) { const d = bos(0.75, sr); sin(d, sr, 0, 0.6, t => 74 + 70 * t + 16 * Math.sin(t * 74) * Math.exp(-t * 6), son(1.2, 0.16)); gur(d, sr, 0, 0.12, { tip: 'al', f: 520, g: son(1.2, 0.022) }); gur(d, sr, 0.05, 0.6, { tip: 'ba', f: t => 380 + 1900 * t, q: 0.9, g: can(0.42, 0.6) }); return bitir(d, sr, 0.1); },
+      tik(sr) { const d = bos(0.05, sr); kip(d, sr, 0, 980, [[1, 1, 0.007], [2.42, 0.6, 0.004]]); return bitir(d, sr, 0.01); },
+      geri(sr) { const d = bos(0.25, sr); tek(d, sr, 0, 1); kip(d, sr, 0, 660, [[1, 0.5, 0.04]]); return bitir(d, sr, 0.05); },
+      basla(sr) { const d = bos(1.9, sr); [[0, 1], [0.36, 1], [0.72, 1.1]].forEach(([t, g]) => dum(d, sr, t, g)); [0.18, 0.54, 0.63].forEach(t => tek(d, sr, t, 0.55)); [220, 330, 440].forEach((f, i) => saz(d, sr, 0.72 + i * 0.022, f, 1.2, 0.45)); return bitir(d, sr, 0.5); },
+      kazandi(sr) { const d = bos(2.7, sr); [[0, 440], [0.15, 494], [0.30, 523], [0.45, 659], [0.60, 587], [0.75, 659], [0.90, 880]].forEach(([t, f], i) => saz(d, sr, t, f, i === 6 ? 1.4 : 1, i === 6 ? 0.55 : 0.2)); saz(d, sr, 0.90, 440, 1, 0.55); [0, 0.45, 0.90].forEach(t => dum(d, sr, t, 0.9)); [0.15, 0.30, 0.60, 0.75, 1.05, 1.20, 1.35].forEach(t => tek(d, sr, t, 0.5)); kip(d, sr, 0.90, 1760, ZIL, 0.35); return bitir(d, sr, 0.6); },
+      kaybetti(sr) { const d = bos(2.6, sr); [[0, 440], [0.30, 392], [0.60, 349], [0.95, 330], [1.30, 220]].forEach(([t, f], i) => saz(d, sr, t, f, 1, i === 4 ? 0.6 : 0.3)); dum(d, sr, 0, 0.8); dum(d, sr, 1.30, 1); return bitir(d, sr, 0.6); },
+      kurtar(sr) { const d = bos(1.3, sr); [330, 440, 523, 659].forEach((f, i) => saz(d, sr, i * 0.085, f, 1, i === 3 ? 0.45 : 0.2)); tek(d, sr, 0, 0.6); dum(d, sr, 0.255, 0.8); return bitir(d, sr, 0.3); },
+      elendi(sr) { const d = bos(1.8, sr); dum(d, sr, 0, 1.1); dum(d, sr, 0.42, 0.9); [[0.02, 294], [0.42, 220]].forEach(([t, f]) => saz(d, sr, t, f, 1, 0.5)); return bitir(d, sr, 0.5); },
+      serce(sr) { const d = bos(0.7, sr); let t = 0, n = 2 + rast() * 4 | 0; for (let i = 0; i < n; i++) { const f = rs(4900, 3700), u = rs(0.055, 0.035); sin(d, sr, t, u, q => f * (1.18 - 0.38 * Math.sin(Math.PI * q / u)), can(rs(1, 0.6), u)); sin(d, sr, t, u, q => 2 * f * (1.18 - 0.38 * Math.sin(Math.PI * q / u)), can(0.15, u)); t += u + rs(0.11, 0.05); } return bitir(d, sr, 0.03); },
+      ispinoz(sr) { const d = bos(1.5, sr); let t = 0, f = rs(5000, 4300); for (let i = 0; i < 11; i++) { const u = 0.06, F = f; sin(d, sr, t, u, q => F * (1.12 - 0.3 * q / u), can(0.6 + 0.04 * i, u)); t += u + 0.030 - i * 0.001; f *= 0.955; } sin(d, sr, t + 0.02, 0.18, q => 2700 + 2100 * Math.sin(Math.PI * q / 0.18), can(1, 0.18)); return bitir(d, sr, 0.05); },
+      otlegen(sr) { const d = bos(1.8, sr); let t = 0; while (t < 1.55) { const u = rs(0.11, 0.045), a = rs(3600, 2100), b = a * rs(1.5, 0.7), v = rs(1, 0.45), tr = rast() < 0.3 ? 1 : 0; sin(d, sr, t, u, q => a + (b - a) * q / u + tr * 260 * Math.sin(q * 190), can(v, u)); t += u + rs(0.05, 0.012); } return bitir(d, sr, 0.05); },
+      kumru(sr) { const d = bos(1.7, sr), p = rs(1.05, 0.95); [[0, 0.22, 430], [0.27, 0.52, 540], [0.86, 0.30, 440]].forEach(([t, u, f]) => { sin(d, sr, t, u, q => p * f * (1 + 0.05 * Math.sin(Math.PI * q / u)) * (1 + 0.006 * Math.sin(q * 150)), can(1, u)); gur(d, sr, t, u, { tip: 'ba', f, q: 5, g: can(0.16, u) }); }); return bitir(d, sr, 0.08); },
+      baykus(sr) { const d = bos(2.0, sr); [[0, 0.30, 390], [0.62, 0.14, 380], [0.82, 0.62, 385]].forEach(([t, u, f], i) => { sin(d, sr, t, u, q => f * (1 - 0.05 * q / u) * (i === 2 ? 1 + 0.025 * Math.sin(q * 48) : 1), can(1, u)); gur(d, sr, t, u, { tip: 'ba', f, q: 6, g: can(0.12, u) }); }); return bitir(d, sr, 0.1); },
+      karga(sr) { const d = bos(0.77, sr), n = rast() < 0.5 ? 2 : 1; for (let i = 0; i < n; i++) girtlak(d, sr, i * 0.44, 0.30, t => rs(1.03, 0.97) * (470 + 90 * Math.sin(Math.PI * t / 0.3)), t => Math.min(1, t / 0.02) * Math.max(0, 1 - t / 0.30) ** 0.5 * (0.7 + 0.3 * Math.sin(PI2 * 74 * t)), [[1180, 190, 1], [1850, 260, 0.9], [3100, 420, 0.4]], 1.5, 0.16); return bitir(d, sr, 0.03); },
+      kanat(sr) { const d = bos(1.3, sr); for (let i = 0; i < 15; i++) gur(d, sr, i * 0.072 + rs(0.015), 0.07, { tip: 'ba', f: 900 + rs(500), q: 0.7, g: can(rs(1, 0.6) * (1 - i / 17), 0.06) }); return bitir(d, sr, 0.1); },
+      saat(sr) { const d = bos(0.12, sr); kip(d, sr, 0, 1250, [[1, 0.8, 0.006], [2.1, 0.5, 0.004]]); kip(d, sr, 0, 240, [[1, 0.7, 0.014]]); return bitir(d, sr, 0.02); },
+      ruzgar(sr) { const d = bos(13, sr), n = d.length, a = dalga(n, sr, 0.30), b = dalga(n, sr, 0.9), c = dalga(n, sr, 0.24); gur(d, sr, 0, 13, { tip: 'al', f: t => 230 + 140 * b(t * sr), q: 0.7, g: t => 0.55 + 0.35 * a(t * sr) }); gur(d, sr, 0, 13, { tip: 'yu', f: 2600, g: t => 0.045 * Math.max(0, 0.5 + a(t * sr)) }); gur(d, sr, 0, 13, { tip: 'ba', f: t => 520 + 170 * a(t * sr), q: 7, g: t => 0.12 * Math.max(0, 0.2 + c(t * sr)) }); return halka(d, sr, 2); },
+      yagmur(sr) { const d = bos(9, sr); gur(d, sr, 0, 9, { tip: 'yu', f: 2400, g: () => 0.30 }); gur(d, sr, 0, 9, { tip: 'ba', f: 900, q: 0.6, g: () => 0.26 }); for (let i = 0; i < 520; i++) { const f = rs(5200, 1100); gur(d, sr, rs(8.95), 0.010, { tip: 'ba', f, q: 2.2, g: son(rs(1.5, 0.2) ** 2, 0.0022) }); } for (let i = 0; i < 60; i++) { const f = rs(1500, 600); sin(d, sr, rs(8.9), 0.04, t => f * (1 + 8 * t), can(rs(0.35, 0.08), 0.03)); } return halka(d, sr, 1); },
+      circir(sr) { const d = bos(8, sr); for (let k = 0; k < 6; k++) { const f = rs(4700, 3900), g = rs(1, 0.2), hz = rs(2.3, 1.6); let t = rs(0.4); while (t < 7.8) { for (let i = 0; i < 4; i++) sin(d, sr, t + i * 0.034, 0.026, () => f, can(g * (0.7 + 0.1 * i), 0.026)); t += (1 + rn(0.05)) / hz; } } return halka(d, sr, 0.8); },
+      alev(sr) { const d = bos(7, sr); gur(d, sr, 0, 7, { tip: 'al', f: 190, g: () => 0.5 }); gur(d, sr, 0, 7, { tip: 'ba', f: 1400, q: 0.6, g: () => 0.03 }); for (let i = 0; i < 90; i++) { const t = rs(6.9), g = rast() ** 3; gur(d, sr, t, 0.012, { tip: 'ba', f: rs(4200, 900), q: 1.4, g: son(2.2 * g + 0.15, rs(0.004, 0.001)) }); } return halka(d, sr, 0.6); },
+    };
+    // Hepsini aynı yüksekliğe getirir (kulak ağırlıklı en yüksek 50 ms), sonra tabloda gücü ayarlanır
+    function kulak(d, sr) { const b2 = (x, b0, b1, b2_, a0, a1, a2) => { const y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = (b0 * x[i] + b1 * x1 + b2_ * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; }; let w = PI2 * 1682 / sr, a = Math.sin(w) / 1.4144, c = Math.cos(w); const A = 1.2589, q = 2 * Math.sqrt(A) * a, y = b2(d, A * (A + 1 + (A - 1) * c + q), -2 * A * (A - 1 + (A + 1) * c), A * (A + 1 + (A - 1) * c - q), A + 1 - (A - 1) * c + q, 2 * (A - 1 - (A + 1) * c), A + 1 - (A - 1) * c - q); w = PI2 * 38.1 / sr; a = Math.sin(w) / 1.0006; c = Math.cos(w); return b2(y, (1 + c) / 2, -1 - c, (1 + c) / 2, 1 + a, -2 * c, 1 - a); }
+    function enCok(d, sr, sn) { const w = Math.max(1, sn * sr | 0); let e = 0, m = 0; for (let i = 0; i < d.length; i++) { e += d[i] * d[i] - (i >= w ? d[i - w] * d[i - w] : 0); if (e > m) m = e; } return Math.sqrt(m / w) || 1e-9; }
+    const DONGU = { ruzgar: 1, yagmur: 1, circir: 1, alev: 1, kazan: 1, kutu: 1 };
+    return (ad, sr) => {
+      const d = T[ad](sr); if (DONGU[ad]) { const y = kulak(d, sr); let e = 0; for (const v of y) e += v * v; const k = 0.2 / Math.sqrt(e / y.length || 1); for (let i = 0; i < d.length; i++) { const v = d[i] * k, a = Math.abs(v); d[i] = a < 0.7 ? v : Math.sign(v) * (0.7 + 0.3 * Math.tanh((a - 0.7) / 0.3)); } return d; }
+      let e = 1e-9; for (const v of d) e = Math.max(e, Math.abs(v)); const k = Math.min(0.96 / e, 0.25 / enCok(kulak(d, sr), sr, 0.05)); for (let i = 0; i < d.length; i++) d[i] *= k; return d;
+    };
   }
-  function degistir() { acik = !acik; if (ana) ana.gain.value = acik ? 0.5 : 0; try { localStorage.setItem('sk.ses', acik ? '1' : '0'); } catch (e) { } return acik; }
-  // Konuma göre ses yüksekliği ve sağ/sol
-  function cikis(konum) {
-    if (!konum || !ctx.createStereoPanner) return { hedef: ana, kazanc: 1 };
-    const dx = konum.x - dinleyici.x, dz = konum.z - dinleyici.z, d = Math.hypot(dx, dz);
-    const kazanc = Math.max(0.06, Math.min(1, 1.6 / (1 + d * 0.16)));
-    const a = Math.atan2(dx, dz) - dinleyici.yaw;
-    const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, -Math.sin(a) * Math.min(1, d / 3)));
-    p.connect(ana);
-    setTimeout(() => { try { p.disconnect(); } catch (e) { } }, 4000);
-    return { hedef: p, kazanc };
+
+  // ================= 2) Tamponlar: arka planda hazırlanır; hemen gereken kısa ses yerinde üretilir =================
+  const SRK = { ruzgar: 16000, alev: 24000, yagmur: 32000, circir: 22050, gok: 16000, kazan: 16000, kutu: 32000 }, UZUN = { gok: 1, patla: 1, ruzgar: 1, yagmur: 1, circir: 1, alev: 1, kazan: 1, kutu: 1, can: 1, kazandi: 1, kaybetti: 1, basla: 1, elendi: 1, kikir: 1, ciglik: 1 };
+  const CESIT = { patiot: 4, patitahta: 4, patitas: 5, tahta: 3, tas: 3, toprak: 2, metal: 3, cam: 3, canak: 3, sap: 4, kikir: 3, ciglik: 2, ay: 3, hapsu: 2, miyav: 3, miyavK: 4, sihir: 2, kor: 5, citir: 4, gok: 3, hasir: 3, kasa: 3, kalas: 2, sise: 3, tahtacik: 3, kiriktas: 4, serce: 4, ispinoz: 2, otlegen: 4, kumru: 2, karga: 2, top: 2, saksi: 2, firt: 2, islik0: 2, islik1: 2, islik2: 2, islik3: 2, vicik: 2, zipla: 2, pof: 2 };
+  const HAVUZ = new Map(), istendi = new Set(); let uret = null, isci = null;
+  const koy = (k, d, sr) => { const b = new AudioBuffer({ length: d.length, sampleRate: sr, numberOfChannels: 1 }); b.copyToChannel(d, 0); HAVUZ.set(k, b); return b; };
+  function isciAl() {
+    if (isci !== null) return isci; try { const u = URL.createObjectURL(new Blob([`const F=(${fabrika})();onmessage=e=>{const{ad,k,sr}=e.data;try{const d=F(ad,sr);postMessage({k,sr,d},[d.buffer])}catch(h){postMessage({k,hata:String(h)})}}`], { type: 'text/javascript' })); isci = new Worker(u); isci.onmessage = e => { if (e.data.d) { if (!HAVUZ.has(e.data.k)) koy(e.data.k, e.data.d, e.data.sr); } else console.warn('Ses üretilemedi', e.data.k, e.data.hata); }; isci.onerror = () => { isci = false; istendi.clear(); }; } catch (e) { isci = false; } return isci;
   }
-  function ton(f, sure, tip = 'sine', ses = 0.3, f2 = null, gecikme = 0, konum = null) {
-    if (!ctx || !acik) return;
-    const { hedef, kazanc } = cikis(konum);
-    const t = ctx.currentTime + gecikme, o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = tip; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + sure);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(ses * kazanc, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + sure);
-    o.connect(g).connect(hedef); o.start(t); o.stop(t + sure + 0.02);
+  function iste(ad) { const n = CESIT[ad] || 1, sr = SRK[ad] || 44100; for (let i = 0; i < n; i++) { const k = ad + i; if (HAVUZ.has(k) || istendi.has(k)) continue; const w = isciAl(); if (!w) return; istendi.add(k); w.postMessage({ ad, k, sr }); } }
+  function tampon(ad) { const n = CESIT[ad] || 1, i = Math.random() * n | 0, sr = SRK[ad] || 44100; for (let j = 0; j < n; j++) { const b = HAVUZ.get(ad + (i + j) % n); if (b) return b; } iste(ad); if (UZUN[ad] && isci) return null; uret ??= fabrika(); return koy(ad + i, uret(ad, sr), sr); }
+
+  // ================= 3) Karıştırma masası: kuru yol + oda yankısı + açık hava yankısı =================
+  let acik = true, basladi = false; try { acik = localStorage.getItem('sk.ses') !== '0'; } catch (e) { }
+  const SEVIYE = 0.9, al = () => (typeof Ag !== 'undefined' && Ag.ctxAl ? Ag.ctxAl() : null); let MA = null;
+  function yankiIR(c, sn, sonum, tiz, seyrek) { const sr = c.sampleRate, n = sn * sr | 0, b = c.createBuffer(2, n, sr); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let l = 0; for (let i = 0; i < n; i++) { const t = i / sr, a = Math.exp(-t / sonum) * Math.min(1, t / 0.004), x = seyrek && Math.random() > 0.02 + t * 0.5 ? 0 : Math.random() * 2 - 1; l += (x - l) * Math.min(1, tiz * Math.exp(-t / sonum * 0.35)); d[i] = l * a; } } return b; }
+  function masa(c) {
+    if (MA?.c === c) return MA; const giris = c.createGain(), k = c.createWaveShaper(), e = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = (i / 512 - 1) * 2, a = Math.abs(x); e[i] = Math.sign(x) * (a < 0.75 ? a : 0.75 + 0.24 * Math.tanh((a - 0.75) / 0.24)); } k.curve = e;      // tepeleri yumuşakça keser: hiçbir toplam 1'i aşmaz
+    const yari = c.createGain(), ses = c.createGain(); ses.gain.value = SEVIYE; yari.gain.value = 0.5; giris.connect(ses).connect(yari).connect(k).connect(c.destination); const kol = (ir, g) => { const v = c.createConvolver(), u = c.createGain(), q = c.createGain(); v.buffer = ir; q.gain.value = g; u.connect(v).connect(q).connect(giris); return u; };
+    MA = { c, giris, oda: kol(yankiIR(c, 0.75, 0.16, 0.42), 1.0), vadi: kol(yankiIR(c, 1.9, 0.55, 0.16, true), 1.3), calan: 0 }; return MA;
   }
-  let gurultuB = null;
-  function gurultu(sure, ses = 0.3, fGecis = 1200, tip = 'bandpass', gecikme = 0, q = 1, konum = null) {
-    if (!ctx || !acik) return;
-    const { hedef, kazanc } = cikis(konum);
-    if (!gurultuB) { gurultuB = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = gurultuB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-    const t = ctx.currentTime + gecikme, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = gurultuB; f.type = tip; f.frequency.value = fGecis; f.Q.value = q;
-    g.gain.setValueAtTime(ses * kazanc, t); g.gain.exponentialRampToValueAtTime(0.001, t + sure);
-    s.connect(f).connect(g).connect(hedef); s.start(t, Math.random() * 0.5); s.stop(t + sure + 0.02);
+  // Tek ses çal. o: { guc, ton hız, yon -1..1, tiz Hz, oda 0..1 yankı payı, vadi 0..1, bas gecikme }
+  function cal(ad, o = {}) {
+    const guc = o.guc ?? 1; if (!acik || !basladi || guc < 0.002) return null; const c = al(); if (!c || c.state !== 'running') return null; const m = masa(c); if (m.calan > (guc > 0.25 ? 44 : 30)) return null;
+    const b = tampon(ad); if (!b) return null; const s = c.createBufferSource(), g = c.createGain(); let u = s; s.buffer = b; s.playbackRate.value = o.ton || 1; if (o.tiz && o.tiz < 15000) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.tiz; f.Q.value = 0.4; u.connect(f); u = f; } g.gain.value = guc; u.connect(g); u = g; const L = []; if (o.yon && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-0.9, Math.min(0.9, o.yon)); u.connect(p); u = p; } u.connect(m.giris);
+    if (o.oda > 0.01) { const q = c.createGain(); q.gain.value = o.oda; u.connect(q).connect(m.oda); L.push(q); } if (o.vadi > 0.01) { const q = c.createGain(); q.gain.value = o.vadi; u.connect(q).connect(m.vadi); L.push(q); } m.calan++; s.onended = () => { m.calan--; u.disconnect(); L.forEach(q => q.disconnect()); }; s.start(c.currentTime + (o.bas || 0)); return s;
   }
-  // Cadıların alay ezgileri (her biri farklı)
-  const ALAYLAR = [
-    k => [523, 659, 784, 659, 523].forEach((f, i) => ton(f, 0.16, 'square', 0.12, null, i * 0.12, k)),              // tirili
-    k => { ton(300, 0.5, 'sawtooth', 0.12, 900, 0, k); ton(900, 0.4, 'sawtooth', 0.1, 250, 0.5, k); },              // ıııyuuu
-    k => [0, 0.18, 0.36].forEach(g => { ton(180, 0.12, 'square', 0.18, 120, g, k); gurultu(0.08, 0.15, 400, 'lowpass', g, 1, k); }), // vırak vırak
-    k => { for (let i = 0; i < 6; i++) ton(880 + (i % 2) * 220, 0.08, 'triangle', 0.14, null, i * 0.09, k); ton(1320, 0.3, 'sine', 0.15, 660, 0.55, k); }, // kıkırdama
-  ];
-  // İnsan ıslığı: tek bir saf ton, notalar arasında kayar, hafif titrer (vibrato), biraz nefes sesi
-  // notalar: [frekans, süre, (isteğe bağlı) kayarak gideceği frekans]
-  function islikCal(notalar, k, ses = 0.22) {
-    if (!ctx || !acik) return;
-    const { hedef, kazanc } = cikis(k);
-    const t0 = ctx.currentTime + 0.02;
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'sine';
-    const lfo = ctx.createOscillator(), lfoG = ctx.createGain();
-    lfo.frequency.value = 5.5; lfoG.gain.value = 0;
-    lfo.connect(lfoG).connect(o.frequency);
-    // nefes: notayla birlikte açılıp kapanan hafif hışırtı
-    if (!gurultuB) { gurultuB = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = gurultuB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-    const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain();
-    n.buffer = gurultuB; n.loop = true; nf.type = 'bandpass'; nf.Q.value = 1.2; ng.gain.value = 0;
-    n.connect(nf).connect(ng).connect(hedef);
-    o.connect(g).connect(hedef);
-    g.gain.setValueAtTime(0.0001, t0);
-    let t = t0;
-    notalar.forEach(([f, sure, kay], i) => {
-      if (i === 0) o.frequency.setValueAtTime(f, t); else o.frequency.exponentialRampToValueAtTime(f, t + 0.04);   // notalar arası yumuşak kayış
-      if (kay) o.frequency.exponentialRampToValueAtTime(kay, t + sure * 0.9);
-      nf.frequency.setValueAtTime(f * 1.4, t);
-      const a = ses * kazanc;
-      g.gain.linearRampToValueAtTime(a, t + 0.035);
-      g.gain.setValueAtTime(a, t + sure - 0.05);
-      g.gain.linearRampToValueAtTime(a * 0.15, t + sure);
-      ng.gain.linearRampToValueAtTime(a * 0.07, t + 0.03); ng.gain.linearRampToValueAtTime(a * 0.02, t + sure);
-      lfoG.gain.setValueAtTime(0, t); lfoG.gain.linearRampToValueAtTime(f * 0.012, t + Math.min(0.25, sure));   // uzun notada titreme artar
-      t += sure;
-    });
-    g.gain.linearRampToValueAtTime(0.0001, t + 0.06); ng.gain.linearRampToValueAtTime(0, t + 0.06);
-    o.start(t0); lfo.start(t0); n.start(t0, Math.random() * 0.5);
-    o.stop(t + 0.1); lfo.stop(t + 0.1); n.stop(t + 0.1);
+
+  // ================= 4) Konumlu sesler =================
+  const P = { x: 0, y: 3, z: 40, yaw: 0, ic: false, kat: 0, var: false }, evde = (x, y, z) => Math.abs(x) < 24.4 && Math.abs(z) < 18.4 && y < 13.3, katNo = y => (y < -0.4 ? -1 : y < 6.7 ? 0 : 1);
+  // ad: [güç, yakınlık ölçüsü m, en uzak m, vadi yankısı]
+  const YER = {
+    islik: [0.62, 13, 170, 0.12], kikir: [0.42, 7, 60, 0.1], ciglik: [0.62, 10, 110, 0.2], ay: [0.48, 6, 50], hapsu: [0.55, 7, 60, 0.1], sihir: [0.40, 6, 48], sihirG: [0.36, 6, 48], belir: [0.34, 5, 34], pof: [0.46, 5, 42], sersem: [0.36, 5, 34], kopur: [0.34, 5, 34], bulundu: [0.50, 9, 80], sap: [0.52, 5, 48], can: [0.62, 34, 260, 0.35], miyav: [0.40, 6, 50], miyavK: [0.52, 8, 70, 0.1], tisla: [0.30, 4, 26],
+    tahta: [0.40, 4, 40], tas: [0.40, 3.5, 38], toprak: [0.36, 3, 32], metal: [0.36, 5, 46], cam: [0.56, 6, 60, 0.08], canak: [0.52, 6, 56, 0.06], kumas: [0.30, 3, 24], yaprak: [0.30, 3, 28], kiriktas: [0.17, 2.4, 16], top: [0.30, 3.5, 28], tahtacik: [0.26, 3, 24], yumusak: [0.24, 2.6, 18], kabak: [0.36, 3.4, 30], kova: [0.42, 5, 46], hasir: [0.24, 2.6, 20], saksi: [0.32, 3.6, 28], kasa: [0.40, 4, 36], kitap: [0.26, 2.6, 20], sise: [0.28, 4, 34], teneke: [0.32, 4, 34], kalas: [0.42, 4, 38], sicrat: [0.30, 4, 30], kabakpatla: [0.50, 5, 42], kasakir: [0.55, 6, 50],
+    pati: [0.10, 1.8, 11], cekic: [0.50, 5, 50], kapan: [0.60, 6, 50], kapankur: [0.34, 4, 24], vicik: [0.36, 4, 28], sekme: [0.22, 4, 32], kapia: [0.44, 5, 34], kapik: [0.50, 5, 36], dusus: [0.42, 4, 32], patla: [0.85, 13, 130, 0.25], citir: [0.24, 6, 60], ates: [0.16, 2, 12], gok: [0.80, 30, 400], zipla: [0.20, 3, 18], firt: [0.36, 4, 30], gobek: [0.72, 8, 70, 0.1], golge: [0.40, 5, 36], golgec: [0.34, 5, 34], lastik: [0.50, 5, 40],
+    serce: [0.10, 7, 60], ispinoz: [0.11, 9, 80], otlegen: [0.09, 8, 70], kumru: [0.13, 9, 80], baykus: [0.17, 12, 110, 0.3], karga: [0.24, 11, 120, 0.2], kanat: [0.30, 6, 50], saat: [0.10, 1.8, 10], tik: [0.2, 2, 10],
+  };
+  const KAT = { cim: 'ot', saman: 'ot', toprak: 'toprak', tahta: 'tahta', tas: 'tas', kumas: 'ot' }, _k = { guc: 0, yon: 0, tiz: 0, oda: 0, vadi: 0 }, sonT = {};
+  function konum(x, y, z, ref, en) {
+    const dx = x - P.x, dy = y - P.y, dz = z - P.z, u = Math.hypot(dx, dy, dz); if (u >= en) { _k.guc = 0; return _k; } const s = u / en, yt = Math.hypot(dx, dz), ic = evde(x, y, z), kat = katNo(y); _k.guc = Math.pow(ref / (ref + Math.max(0, u - 0.8)), 1.1) * (1 - s * s); _k.yon = yt < 0.3 ? 0 : (-Math.cos(P.yaw) * dx + Math.sin(P.yaw) * dz) / yt * Math.min(1, yt / 2.5) * 0.88; _k.tiz = 900 + 15000 * Math.exp(-u / 46);
+    if (ic !== P.ic) { _k.guc *= 0.55; _k.tiz = Math.min(_k.tiz, 1700); } else if (ic && kat !== P.kat) { _k.guc *= 0.50; _k.tiz = Math.min(_k.tiz, 1050); }
+    _k.oda = ic ? (P.ic ? 0.34 : 0.16) : 0; _k.vadi = ic ? 0 : 1; return _k;
   }
-  // Cadı ıslıkları (her biri farklı)
-  const ISLIKLAR = [
-    k => islikCal([[1050, 0.3, 2300], [1350, 0.08], [1500, 0.55, 900]], k),                                     // fiyuu-fiyuuu (laf atma ıslığı)
-    k => islikCal([[1568, 0.18], [1319, 0.18], [1175, 0.18], [1319, 0.18], [1568, 0.18], [1568, 0.18], [1568, 0.4]], k),   // kısa ezgi
-    k => islikCal([[1400, 0.2, 1900], [1250, 0.06], [1900, 0.45, 1300]], k),                                     // fi-fiuuu (çağırma)
-    k => islikCal([[2100, 0.09, 2600], [2000, 0.09, 2500], [2200, 0.09, 2700], [1700, 0.3, 2300]], k, 0.18),    // kuş taklidi
-  ];
+  function yer(ad, x, y, z, guc = 1, o) {
+    if (!basladi || !acik || !P.var || !(guc > 0)) return; if (ad === 'tikir') ad = 'kiriktas'; const T = YER[ad.startsWith('islik') ? 'islik' : ad]; if (!T) return; const t = performance.now(); if (t - (sonT[ad] || 0) < (ad === 'pati' ? 40 : 26)) return; const k = konum(x, y ?? 0.5, z, T[1], T[2]); if (k.guc <= 0) return; const g = T[0] * k.guc * Math.min(1.3, guc); if (g < 0.003) return; sonT[ad] = t; let h = ad;
+    if (ad === 'pati') h = 'pati' + (KAT[typeof Fizik !== 'undefined' ? Fizik.zeminTur(x, z, y || 0) : 'tas'] || 'tas'); else if (ad === 'ates') h = 'kor';
+    cal(h, { guc: g, ton: (o?.ton || 1) * (0.95 + Math.random() * 0.10), yon: k.yon, tiz: k.tiz, oda: k.oda, vadi: (T[3] || 0) * k.vadi, bas: o?.bas });
+  }
+  const yr = (ad, k, guc = 1, o) => { if (k) yer(ad, k.x, k.y ?? 1, k.z, guc, o); };
+
+  // ================= 5) Çevre: rüzgâr, yağmur, kuşlar, böcekler, ateş, kaynayan kazan; menüde müzik kutusu =================
+  let ORT = { gece: 0, yagmur: 0, saat: 'aksam' }; const calanS = {}; let sonN = 0, kusT = 3, kargaT = 20, muzik = true;
+  // ad: [tampon, güç, yakınlık, en uzak, [x, y, z] ya da null (her yerde)]
+  const SUR = {
+    ruzgar: ['ruzgar', 0.10, 0, 0, null, () => (P.ic ? 0.26 : 0.75) * (ORT.yagmur ? 1.3 : 1), () => (P.ic ? 700 : 9000)], yagmur: ['yagmur', 0.22, 0, 0, null, () => (ORT.yagmur ? (P.ic ? (P.kat > 0 ? 0.75 : 0.42) : 1) : 0), () => (P.ic ? (P.kat > 0 ? 2600 : 900) : 15000)], circir: ['circir', 0.050, 0, 0, null, () => (ORT.yagmur ? 0 : Math.max(0, ORT.gece * 1.2 - 0.1)) * (P.ic ? 0.32 : 1), () => (P.ic ? 2500 : 15000)],
+    ocak: ['alev', 0.20, 2.4, 15, { x: 0, y: 0.8, z: -16.8 }, () => 1], firin: ['alev', 0.15, 1.8, 11, { x: 18, y: 1.4, z: -14.6 }, () => 1], kazan: ['kazan', 0.17, 2.4, 15, { x: 0, y: 1.1, z: -5 }, () => 1], kutu: ['kutu', 0.085, 0, 0, null, () => (muzik ? 1 : 0)],
+  };
+  function birak(ad) { const s = calanS[ad]; if (!s) return; delete calanS[ad]; try { s.g.gain.setTargetAtTime(0, s.c.currentTime, 0.15); s.s.stop(s.c.currentTime + 1); } catch (e) { } }
+  const sustur = () => { for (const a in calanS) birak(a); };
+  function cevre(dt) {
+    const t = performance.now(); if (t - sonN < 110) return; const d = Math.min(0.5, (t - sonN) / 1000); sonN = t; if (!basladi || !acik || document.hidden) { sustur(); return; } const c = al(); if (!c || c.state !== 'running') return; const n = c.currentTime;
+    for (const ad in SUR) {
+      const [tm, guc, ref, en, yr, carp, tz] = SUR[ad]; let h = guc * carp(), yon = 0, tiz = tz ? tz() : 15000, oda = 0; if (yr) { const p = yr; if (h <= 0) h = 0; else { const k = konum(p.x, p.y, p.z, ref, en); h *= k.guc; yon = k.yon; tiz = k.tiz; oda = k.oda; } } let s = calanS[ad]; if (h < 0.0008) { if (s) birak(ad); continue; }
+      if (!s) { const b = tampon(tm); if (!b) continue; const k = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(), q = c.createGain(), M = masa(c); k.buffer = b; k.loop = true; f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = tiz; g.gain.value = 0; p.pan.value = yon; q.gain.value = oda; k.connect(f).connect(g).connect(p).connect(M.giris); p.connect(q).connect(M.oda); k.start(n, ad === 'kutu' ? 0 : Math.random() * b.duration); k.onended = () => { p.disconnect(); q.disconnect(); }; s = calanS[ad] = { s: k, f, g, p, q, c }; }
+      s.g.gain.setTargetAtTime(h, n, 0.18); s.f.frequency.setTargetAtTime(tiz, n, 0.18); s.p.pan.setTargetAtTime(yon, n, 0.12); s.q.gain.setTargetAtTime(oda, n, 0.2);
+    }
+    const uzak = (ad, r0, r1, y) => { const a = Math.random() * 6.28, r = r0 + Math.random() * (r1 - r0); yer(ad, P.x + Math.cos(a) * r, y, P.z + Math.sin(a) * r, 0.6 + Math.random() * 0.4); };
+    kusT -= d; if (kusT < 0) { if (ORT.gece > 0.5) { kusT = 9 + Math.random() * 16; if (!ORT.yagmur) uzak('baykus', 22, 50, 7); } else { kusT = (ORT.yagmur ? 9 : ORT.saat === 'sabah' ? 0.9 : 1.8) + Math.random() * (ORT.saat === 'sabah' ? 2.2 : 4.5); uzak(['serce', 'serce', 'otlegen', 'ispinoz', 'kumru'][Math.random() * 5 | 0], 8, 34, 5); } }
+    kargaT -= d; if (kargaT < 0) { kargaT = 26 + Math.random() * 45; if (ORT.gece < 0.5) uzak('karga', 30, 60, 12); }
+  }
+  function dinle(x, y, z, yaw) { P.x = x; P.y = y; P.z = z; P.yaw = yaw; P.ic = evde(x, y, z); P.kat = katNo(y); P.var = true; cevre(); }
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) sustur(); }); setInterval(() => { if (performance.now() - sonN > 220) cevre(); }, 240);
+
+  // ================= 6) Oyundaki olaylar =================
+  const KIRIK = { cam: [['cam', 1]], porselen: [['canak', 1], ['cam', 0.35]], toprak: [['canak', 1], ['saksi', 0.7]], tahta: [['kasakir', 1]], sebze: [['kabakpatla', 0.8], ['vicik', 0.6]], yumurta: [['vicik', 0.8], ['tahtacik', 0.4]], saman: [['yaprak', 1]], kumas: [['kumas', 1]], tas: [['tas', 1], ['canak', 0.5]], metal: [['kova', 1]] };
+  const TAK = { cam: ['sise', 1], porselen: ['sise', 0.80], toprak: ['saksi', 1], metal: ['kova', 1.1], tahta: ['tahtacik', 0.85], kumas: ['yumusak', 1], sebze: ['top', 1.1], yumurta: ['tahtacik', 1.4], saman: ['hasir', 1], tas: ['kiriktas', 0.8] };
+  const ALETSES = { un: ['firt', 0.9, 1], mantar: ['firt', 0.8, 1.2], ag: ['firt', 0.8, 1.4], cakil: ['firt', 1, 0.7], sarimsak: ['kapankur', 0.8, 1], kedi: ['zipla', 1, 1], degis: ['golge', 0.8, 1.1], ses: ['belir', 0.8, 1] };
+  const HEMEN = ['tik', 'sap', 'firt', 'ruzgar', 'alev', 'kazan', 'kutu', 'sihir', 'sihirG', 'islik0', 'islik1', 'islik2', 'islik3', 'zipla', 'belir', 'geri', 'basla', 'cam', 'canak', 'pof'], SONRA = ['kikir', 'ciglik', 'ay', 'sise', 'saksi', 'tahta', 'tahtacik', 'kumas', 'yumusak', 'top', 'kova', 'metal', 'kasakir', 'kasa', 'hasir', 'kiriktas', 'dusus', 'gobek', 'golge', 'golgec', 'vicik', 'kabakpatla', 'yaprak', 'tas', 'toprak', 'kabak', 'sicrat', 'kapia', 'kapik', 'kapankur', 'kapan', 'miyav', 'miyavK', 'tisla', 'hapsu', 'sersem', 'kopur', 'bulundu', 'can', 'elendi', 'kazandi', 'kaybetti', 'kurtar', 'patiot', 'patitahta', 'patitas', 'patitoprak', 'kitap', 'teneke', 'kalas', 'lastik', 'patla', 'citir', 'kor', 'cekic', 'sekme', 'serce', 'ispinoz', 'otlegen', 'kumru', 'karga', 'kanat', 'yagmur', 'circir', 'baykus', 'gok', 'saat'];
   return {
-    islik(tur, k) { (ISLIKLAR[tur % ISLIKLAR.length])(k); },
-    firlat(k) { gurultu(0.18, 0.18, 1800, 'bandpass', 0, 2, k); ton(500, 0.12, 'triangle', 0.08, 900, 0, k); },
-    patla(k) { gurultu(0.22, 0.35, 700, 'lowpass', 0, 1, k); ton(220, 0.15, 'sine', 0.2, 80, 0, k); gurultu(0.12, 0.2, 2500, 'bandpass', 0.03, 3, k); },
-    firla(k) { ton(600, 0.2, 'square', 0.08, 1200, 0, k); gurultu(0.12, 0.2, 3000, 'highpass', 0, 1, k); },
-    dus(k) { gurultu(0.1, 0.25, 500, 'lowpass', 0, 1, k); ton(300, 0.08, 'triangle', 0.12, 200, 0, k); },
-    susVur(tip, k) {
-      if (tip === 'fener' || tip === 'direkFener' || tip === 'avize') { ton(1800, 0.3, 'triangle', 0.12, 1700, 0, k); ton(2400, 0.25, 'sine', 0.08, null, 0.03, k); gurultu(0.1, 0.15, 5000, 'highpass', 0, 1, k); }
-      else if (tip === 'asiliTencere' || tip === 'kasik') { ton(520, 0.6, 'triangle', 0.15, 500, 0, k); ton(780, 0.5, 'sine', 0.1, null, 0, k); }
-      else { gurultu(0.15, 0.25, 900, 'bandpass', 0, 2, k); ton(260, 0.15, 'sine', 0.12, 180, 0, k); }
-    },
-    zorDon() { [523, 784, 1046, 1568].forEach((f, i) => ton(f, 0.25, 'sine', 0.15, f * 1.5, i * 0.06)); gurultu(0.5, 0.15, 3000, 'bandpass', 0, 2); },
-    kapi() { gurultu(0.5, 0.25, 400, 'lowpass', 0, 1); ton(180, 0.6, 'sawtooth', 0.06, 120, 0); ton(260, 0.4, 'sawtooth', 0.04, 200, 0.2); },
-    bos() { ton(200, 0.12, 'square', 0.08, 150); },
-    baslat, degistir, get acik() { return acik; },
-    dinleyiciAyarla(x, z, yaw) { dinleyici.x = x; dinleyici.z = z; dinleyici.yaw = yaw; },
-    ates(k) { ton(1400, 0.18, 'sawtooth', 0.09, 300, 0, k); gurultu(0.15, 0.12, 3000, 'highpass', 0, 1, k); },
-    isabet(k) { ton(220, 0.25, 'square', 0.2, 80, 0, k); gurultu(0.2, 0.25, 800, 'lowpass', 0, 1, k); ton(1200, 0.12, 'sine', 0.15, 1800, 0.05, k); },
-    yanlis(k) { ton(400, 0.12, 'sine', 0.2, 200, 0, k); ton(300, 0.18, 'sine', 0.15, 150, 0.1, k); },
-    don(k) { gurultu(0.25, 0.25, 2000, 'bandpass', 0, 2, k); ton(700, 0.2, 'sine', 0.15, 1400, 0, k); },
-    cadi(k) { gurultu(0.3, 0.2, 1500, 'bandpass', 0, 2, k); ton(1200, 0.25, 'triangle', 0.12, 500, 0, k); },
-    kopya(k) { ton(900, 0.08, 'sine', 0.2, null, 0, k); ton(1350, 0.12, 'sine', 0.18, null, 0.07, k); },
-    kopyaPatla(k) { gurultu(0.3, 0.3, 1500, 'bandpass', 0, 1, k); ton(600, 0.3, 'triangle', 0.15, 150, 0, k); },
-    alay(tur, k) { (ALAYLAR[tur % ALAYLAR.length])(k); },
-    zorSes(k) { [1568, 2093, 1568].forEach((f, i) => ton(f, 0.25, 'sine', 0.2, null, i * 0.11, k)); },
-    iksirAt(k) { gurultu(0.15, 0.12, 2500, 'highpass', 0, 1, k); },
-    iksirPatla(var_, k) { gurultu(0.2, 0.25, 3500, 'highpass', 0, 1, k); if (var_) [660, 880, 1100, 1320].forEach((f, i) => ton(f, 0.3, 'sine', 0.16, null, i * 0.08, k)); else ton(300, 0.35, 'sine', 0.15, 200, 0.05, k); },
-    yakala(k) { ton(600, 0.5, 'sawtooth', 0.15, 100, 0, k); gurultu(0.4, 0.3, 600, 'lowpass', 0.05, 1, k); },
-    sersem() { ton(500, 0.6, 'sine', 0.2, 200); ton(520, 0.6, 'sine', 0.15, 210, 0.05); },
-    gong() { ton(110, 1.6, 'sine', 0.4); ton(220, 1.2, 'triangle', 0.15); ton(330, 0.9, 'sine', 0.08); },
-    tik() { ton(1200, 0.04, 'square', 0.08); },
-    zipla(k) { ton(300, 0.1, 'sine', 0.08, 500, 0, k); },
-    kazandi() { [523, 659, 784, 1046].forEach((f, i) => ton(f, 0.35, 'triangle', 0.22, null, i * 0.13)); },
-    kaybetti() { [392, 330, 262].forEach((f, i) => ton(f, 0.4, 'triangle', 0.2, null, i * 0.18)); },
+    // İlk tıklamada çağrılır (tarayıcı sesi ancak o zaman açar)
+    baslat() { const c = al(); if (c && c.state === 'suspended') c.resume().catch(() => { }); if (basladi) return; basladi = true; if (c) masa(c); HEMEN.forEach(iste); setTimeout(() => SONRA.forEach(iste), 600); },
+    get acik() { return acik; }, degistir() { acik = !acik; try { localStorage.setItem('sk.ses', acik ? '1' : '0'); } catch (e) { } if (!acik) sustur(); return acik; },
+    dinleyiciAyarla(x, z, yaw, y = 1.6) { dinle(x, y, z, yaw); }, yer, ortam(o) { ORT = { ...ORT, ...o }; }, menu(v) { muzik = !!v; },
+    islik(tur, k) { yr('islik' + (tur % 4), k, 1); },
+    firlat(k, tur) { yr('firt', k, 0.8, { ton: tur === 'd' ? 1.25 : 1 }); }, patla(k, tip) { yr('sap', k, 1); if (tip === 3 || tip === 4) yr('tahtacik', k, 0.5); }, firla(k) { yr('zipla', k); }, dus(k) { yr('dusus', k, 0.7, { ton: 1.2 }); }, zipla(k) { yr('zipla', k); },
+    susVur(tip, k) { if (/fener|avize/i.test(tip)) { yr('sise', k, 1.2); yr('metal', k, 0.6, { ton: 1.3 }); } else if (/tencere|kasik/i.test(tip)) yr('kova', k, 1, { ton: 1.15 }); else if (tip === 'ot') yr('yaprak', k); else { yr('tahta', k, 0.8); yr('kitap', k, 0.6); } },
+    kirilma(mal, k) { (KIRIK[mal] || KIRIK.tahta).forEach(([a, g]) => yr(a, k, g)); }, tak(mal, hiz, yuzey, k) { const [a, t] = TAK[mal] || TAK.tahta, g = Math.min(1.1, 0.12 + (hiz || 0) * 0.15); yr(a, k, yuzey === 'kumas' || yuzey === 'cim' ? g * 0.45 : g, { ton: t }); },
+    don(k) { yr('sihir', k); }, cadi(k) { yr('sihirG', k); if (Math.random() < 0.4) yr('kikir', k, 0.6, { bas: 0.25 }); }, zorDon() { cal('sihir', { guc: 0.42, ton: 0.8, oda: 0.5 }); cal('golge', { guc: 0.22 }); }, kopya(k) { if (k) yr('belir', k); else cal('belir', { guc: 0.3 }); }, kopyaPatla(k) { yr('pof', k); yr('sihirG', k, 0.5); },
+    iksirAt(k) { yr('firt', k, 0.8, { ton: 0.9 }); yr('sise', k, 0.4, { ton: 1.3 }); }, iksirPatla(bul, k) { yr('cam', k); yr('kopur', k, 1.2); if (bul) yr('bulundu', k, 1, { bas: 0.15 }); },
+    isabet(k) { yr('sap', k, 1.1); yr('ay', k, 1, { bas: 0.03 }); }, yakala(k) { yr('ciglik', k); yr('pof', k, 1, { bas: 0.55 }); cal('elendi', { guc: 0.24, bas: 0.5 }); }, bos() { cal('geri', { guc: 0.24 }); }, kapi() { cal('kapia', { guc: 0.4, oda: 0.2 }); cal('kapik', { guc: 0.34, bas: 0.55, oda: 0.2 }); },
+    gong() { cal('basla', { guc: 0.5, oda: 0.25 }); }, tik() { cal('tik', { guc: 0.25 }); }, kazandi() { cal('kazandi', { guc: 0.5, oda: 0.2 }); }, kaybetti() { cal('kaybetti', { guc: 0.45, oda: 0.2 }); }, canKulesi(k) { yr('can', k); }, sersem(k) { yr('sersem', k); },
+    alet(ad, k) { const a = ALETSES[ad]; if (a) yr(a[0], k, a[1], { ton: a[2] }); }, unPatla(k) { yr('pof', k, 1.25, { ton: 0.8 }); yr('kumas', k, 0.8); }, hapsu(k) { yr('hapsu', k); }, cakil(k) { yr('gobek', k, 1.1); yr('dusus', k, 1, { ton: 0.8 }); yr('kasa', k, 0.8, { bas: 0.03 }); yr('sise', k, 0.7, { bas: 0.10 }); yr('kova', k, 0.4, { bas: 0.16 }); },
+    tuzak(k) { yr('kapankur', k, 0.7); yr('yumusak', k, 0.8); }, miyav(yakin, k) { yr(yakin ? 'miyavK' : 'miyav', k); }, mantar(k) { yr('pof', k, 1, { ton: 0.7 }); yr('sihirG', k, 0.7, { ton: 0.6 }); }, ag(k) { yr('vicik', k, 1); yr('yaprak', k, 0.8, { ton: 1.3 }); }, degis(k) { yr('sihir', k, 1, { ton: 1.15 }); yr('golgec', k, 0.8); }, kikir(k) { yr('kikir', k); },
+    // Yalnız deneme için: örneği üretip verir (ses çalmaz)
+    ornek(ad) { const sr = SRK[ad] || 44100; return { sr, d: (uret ??= fabrika())(ad, sr) }; }, YER, HEPSI: [...HEMEN, ...SONRA], get calanlar() { return { tek: MA?.calan || 0, surekli: Object.keys(calanS), havuz: HAVUZ.size }; },
   };
 })();

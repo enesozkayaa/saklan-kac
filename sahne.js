@@ -17,7 +17,7 @@ const Sahne = (() => {
   const nefes = () => new Promise(r => { let b = false; const f = () => { if (!b) { b = true; setTimeout(r, 0); } }; requestAnimationFrame(f); setTimeout(f, 70); });
   async function hazirla(kanvas, ilerle = () => { }, saat = 'aksam') {
     const is = [
-      ['Mumlar yakılıyor', 3, async p => { Gorsel.kur(kanvas); Doku.gurultuKur(); kamera.layers.set(0); scene.add(kamera); Gorsel.gunesKur(scene); Gok.kur(scene); p(0.3); await nefes(); Alet.malzemeler(); Isik.kur(); await Alet.resimYukle(); }],
+      ['Mumlar yakılıyor', 3, async p => { Gorsel.kur(kanvas); Doku.gurultuKur(); kamera.layers.set(0); scene.add(kamera); Gorsel.gunesKur(scene); Gok.kur(scene); p(0.3); await nefes(); Alet.malzemeler(); Isik.kur(); }],
       ['Kiler diziliyor', 7, p => Esya3B.hazirla(p)],
       ['Cadılar süpürgesine biniyor', 6, async p => { if (typeof Insan !== 'undefined') await Insan.hazirla(scene, p); }],
       ['Konak döşeniyor', 3, () => { Konak.kur(scene); }],
@@ -26,7 +26,7 @@ const Sahne = (() => {
       ['Gökyüzü boyanıyor', 6, async p => { const g = Gok.hazirla(saat); if (g) while (!g.adim(64)) { p(g.oran); await nefes(); } }],
       ['Son dokunuşlar', 10, async p => { isikAyarla(saat); await derle(v => p(v * 0.55)); saatAyarla(saat); await isit(v => p(0.55 + 0.45 * v)); }],
     ];
-    const top = is.reduce((a, b) => a + b[1], 0); let v = 0; for (const [ad, w, f] of is) { ilerle(v / top, ad); await nefes(); await f(p => ilerle((v + w * (p || 0)) / top, ad)); v += w; } ilerle(1, 'Hazır'); hazirMi = true;
+    const top = is.reduce((a, b) => a + b[1], 0); let v = 0; for (const [ad, w, f] of is) { ilerle(v / top, ad); await nefes(); const t0 = performance.now(); await f(p => ilerle((v + w * (p || 0)) / top, ad)); sureler.push([ad, Math.round(performance.now() - t0)]); v += w; } ilerle(1, 'Hazır'); hazirMi = true;
     Gorsel.onarinca(() => { Gok.unut(); setTimeout(() => saatAyarla(SAAT), 0); }); Gorsel.degisince(() => { Doga.otlar.forEach(m => { m.visible = Gorsel.A.ot > 0; }); kaliteBak(); if (!Gok.varMi(SAAT)) saatAyarla(SAAT); }); kaliteBak();
   }
   function kaliteBak() { dusuk = { dusuk: 0.5, orta: 0.72, yuksek: 1, ultra: 1.25 }[Gorsel.kalite] ?? 1; }
@@ -138,7 +138,7 @@ const Sahne = (() => {
   function suslerKur() {
     const N = H.TUR_NO, kol = new Alet.Torba(), K = new Alet.Kalem(kol), dem = '#2c2a2b';
     for (const s of H.SUS_HEDEF) {
-      const ad = H.SUS_TUR[s.tip]; if (ad === undefined) continue; const u = { s, t: N[ad], asili: ASILI.has(s.tip), ust: s.ip ?? s.y + s.h + 0.05, ry: s.ry || 0, ax: 0, az: 0, hx: 0, hz: 0, egik: 0, sars: 0, cy: s.y + s.h / 2, zin: null, w: 9.81 }; u.n = nesneEkle(u.t); SUSN.set(s.id, u);
+      const ad = H.SUS_TUR[s.tip]; if (ad === undefined || (s.tip === 'pencere' && !s.kapali)) continue; const u = { s, t: N[ad], asili: ASILI.has(s.tip), ust: s.ip ?? s.y + s.h + 0.05, ry: s.ry || 0, ax: 0, az: 0, hx: 0, hz: 0, egik: 0, sars: 0, cy: s.y + s.h / 2, zin: null, w: 9.81 }; u.n = nesneEkle(u.t); SUSN.set(s.id, u);
       if (s.tip === 'avize') { const t = new Alet.Torba(), L = u.ust - (s.y + s.h); if (L > 0.05) { Dekor.zincir(new Alet.Kalem(t), 0, -L, 0, 0); const g = new T.Group(); g.position.set(s.x, u.ust, s.z); t.bitir(g, Alet.M); g.name = 'zincir'; scene.add(g); u.zin = g; } u.w = 9.81 / max(0.7, L + 0.3) * 2.2; }
       else if (s.tip === 'fener') { const k = K.ic(s.x, s.y + s.h, s.z, u.ry), dis = katAd(s.x, s.y, s.z) === 'd', m = dis ? 'demir' : 'idemir', d = -(evDuvar(s) || 0.3); k.g(m, Sekil.boru([[0, 0.02, d], [0, 0.13, d + 0.05], [0, 0.17, d * 0.45], [0, 0.10, -0.012], [0, 0.045, 0.002], [0, 0.012, 0.018]], 0.011, { seg: 6, adim: 18 }), null, dem); k.k(m, 0, -0.09, d + 0.008, 0.07, 0.24, 0.014, dem, 0.004); k.g(m, Sekil.boru([[0, -0.04, d + 0.01], [0, -0.01, d * 0.55], [0, 0.10, d * 0.40]], 0.007, { seg: 5, adim: 12 }), null, dem); u.w = 30; }
       else u.w = 26; susYaz(u);
@@ -149,7 +149,7 @@ const Sahne = (() => {
   const RP = new T.Matrix4().makeRotationY(PI / 2).multiply(new T.Matrix4().makeRotationZ(PI / 2)).multiply(new T.Matrix4().makeTranslation(0, -0.15, 0));
   function susYaz(u) {
     const s = u.s; if (s.tip === 'agacTepe') { nesneKoy(u.n, s.x, 0, s.z, 0.7); return; }
-    if (u.asili) { _q.setFromEuler(_e.set(u.ax, 0, u.az, 'XYZ')).multiply(_q2.setFromAxisAngle(Y1, u.ry)); _m.compose(_p.set(s.x, u.ust, s.z), _q, _s.setScalar(1)); if (s.tip === 'asiliTencere') _m.multiply(_m2.makeTranslation(0, -0.42, 0)).multiply(RP); else _m.multiply(_m2.makeTranslation(0, s.y - u.ust, s.tip === 'ot' ? -0.26 : 0)); nesneMat(u.n, _m); if (u.zin) u.zin.rotation.set(u.ax, 0, u.az); return; }
+    if (u.asili) { _q.setFromEuler(_e.set(u.ax, 0, u.az, 'XYZ')).multiply(_q2.setFromAxisAngle(Y1, u.ry)); _m.compose(_p.set(s.x, u.ust, s.z), _q, _s.setScalar(1)); if (s.tip === 'asiliTencere') _m.multiply(_m2.makeTranslation(0, -0.42, 0)).multiply(RP); else _m.multiply(_m2.makeTranslation(0, s.tip === 'fener' ? -0.035 - TB[u.t].kutu.max.y : s.y - u.ust, s.tip === 'ot' ? -0.26 : 0)); nesneMat(u.n, _m); if (u.zin) u.zin.rotation.set(u.ax, 0, u.az); return; }
     const t = u.sars > 0 ? sin(sn * 46) * u.sars : 0; _q.setFromAxisAngle(Y1, u.ry); if (s.tip === 'tablo') { _m.compose(_p.set(s.x, s.y + 0.9, s.z), _q, _s.setScalar(1)).multiply(_m2.makeRotationZ(u.egik + t * 0.10)).multiply(_m2.makeTranslation(0, -0.9, 0)); nesneMat(u.n, _m); return; }
     _m.compose(_p.set(s.x, s.y, s.z), _q, _s.setScalar(1)).multiply(_m2.makeRotationFromEuler(_e.set(t * 0.03, 0, t * 0.05))); nesneMat(u.n, _m);
   }
@@ -168,8 +168,8 @@ const Sahne = (() => {
 
   // ================= Ateş, duman, buhar =================
   function kaynaklar() {
-    const O = [], B = [], L = []; for (const l of Konak.LAMBA) if (l.ates) { if (abs(l.x) < 1 && l.z < -12) [-0.42, 0, 0.42].forEach((d, i) => O.push({ x: d, y: 0.24, z: -17.25 + (i & 1) * 0.12, guc: 1, olc: 1.7 })); else if (l.x > 10) O.push({ x: l.x, y: l.y - 0.28, z: l.z, guc: 0.8, olc: 1.2 }); }
-    for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + 0.3; O.push({ x: sin(a) * 1.15, y: 0.14, z: -5 + cos(a) * 1.15, guc: 0.7, olc: 0.95 }); }
+    const O = [], B = [], L = []; for (const l of Konak.LAMBA) if (l.ates) { if (abs(l.x) < 1 && l.z < -12) [-0.62, -0.2, 0.22, 0.64].forEach((d, i) => O.push({ x: d, y: 0.44 + (i & 1) * 0.08, z: -16.93 + (i & 1) * 0.10, guc: 1, olc: 2.3 - (i % 3) * 0.25 })); else if (l.x > 10) O.push({ x: l.x, y: l.y - 0.26, z: l.z, guc: 0.9, olc: 1.5 }); }
+    for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + 0.3; O.push({ x: sin(a) * 1.15, y: 0.14, z: -5 + cos(a) * 1.15, guc: 0.7, olc: 1.15 }); }
     B.push({ x: 0, y: 1.22, z: -5, guc: 1.6, olc: 2.4, renk: [0.50, 0.80, 0.46] }); H.SUS_HEDEF.forEach(s => { if (s.tip === 'fener' || s.tip === 'direkFener') L.push({ x: s.x, y: s.tip === 'fener' ? s.y + 0.18 : s.y + 2.3, z: s.z, dis: katAd(s.x, s.y, s.z) === 'd' }); else if (s.tip === 'avize') L.push({ x: s.x, y: s.y + 0.34, z: s.z }); });
     Efekt.yerlestir({ baca: [{ x: 0, y: 16.2, z: -17.3, guc: 1.1 }, { x: 17, y: 16.4, z: -14.85, guc: 0.5 }], ocak: O, buhar: B, lamba: L, cicek: [] });
   }
@@ -187,7 +187,7 @@ const Sahne = (() => {
       const b = TB[K.n.t], h = kis((s.hiz || 0) / 3, 0, 1); K.sek = yak(K.sek, h, 14, dt); K.faz += dt * (6 + 5 * h); let y = s.y, rz = 0, rx = 0; if (K.sek > 0.02) { y += abs(sin(K.faz)) * 0.07 * min(1.4, b.en) * K.sek; rz = sin(K.faz) * 0.10 * K.sek; rx = 0.05 * K.sek; }
       if (s.vurul) K.titre = 0.35; if (K.titre > 0) { K.titre -= dt; rz += sin(sn * 60) * 0.10 * K.titre; } _q.setFromAxisAngle(Y1, s.yon); if (rz || rx) _q.multiply(_q2.setFromEuler(_e.set(rx, 0, rz))); K.n.gor = gor; nesneMat(K.n, _m.compose(_p.set(s.x, y, s.z), _q, _s.setScalar(1)));
     } else if (K.k) {
-      const g = K.k.g, gg = gor && (KG[katAd(s.x, s.y + 0.5, s.z)] || uz < 3); g.visible = gg; g.position.set(s.x, s.y, s.z); g.rotation.y = s.yon; if (varI()) { D0.hiz = s.hiz || 0; D0.dikey = s.dikey || 0; D0.donus = s.donus || 0; D0.bakis = s.bakis || 0; D0.at = !!s.at; D0.atAlt = !!s.atAlt; D0.vurul = !!s.vurul; D0.islik = !!s.islik; D0.buyu = !!s.buyu; D0.sersem = s.sersem || 0; D0.sevinc = s.sevinc || 0; D0.uyku = s.uyku || 0; D0.uzak = uz; if (gg && s.saydam !== K.say) { K.say = s.saydam; Insan.saydam(K.k, s.saydam ?? 1); } Insan.guncelle(K.k, dt, D0); }
+      const g = K.k.g, gg = gor && (KG[katAd(s.x, s.y + 0.5, s.z)] || uz < 3); g.visible = gg; g.position.set(s.x, s.y, s.z); g.rotation.y = s.yon; if (varI()) { D0.hiz = s.hiz; D0.dikey = s.dikey; D0.donus = s.donus; D0.bakis = s.bakis || 0; D0.at = !!s.at; D0.atAlt = !!s.atAlt; D0.vurul = !!s.vurul; D0.islik = !!s.islik; D0.buyu = !!s.buyu; D0.sersem = !!(s.sersem || s.uyku); D0.sevinc = !!s.sevinc; D0.uzak = uz; if (gg && s.saydam !== K.say) { K.say = s.saydam; Insan.saydam(K.k, s.saydam ?? 1); } Insan.guncelle(K.k, dt, D0); }
       if (gg && uz < 40) { const s_ = sin(s.yon), c_ = cos(s.yon); if (K.hal === 'cadi') { if ((s.hiz || 0) > 1.2 && random() < dt * 26) Efekt.pirilti(s.x - s_ * 0.62, s.y + 0.52, s.z - c_ * 0.62, K.renk, 1, 0.06, 0.8, 0.3); } else if (random() < dt * ((s.hiz || 0) > 0.6 ? 12 : 2.5)) Efekt.pirilti(s.x + rn(0.4), s.y + 0.06, s.z + rn(0.4), random() < 0.5 ? 0xffd36a : K.renk, 1, 0.05, 0.7, 0.25); }
     }
     const boy = K.n ? TB[K.n.t].en : K.hal === 'asci' ? 1.85 : 1.35, r = K.n ? TB[K.n.t].R * 0.6 : 0.34;
@@ -216,11 +216,11 @@ const Sahne = (() => {
     const m = new T.Mesh(domGeo, domMat); m.castShadow = true; m.scale.setScalar(1.12); return m;
   }
   // tur: 'd' domates · 'un' · 'mantar' · 'ag' · 'iksir'
-  function mermiAt(id, tur, x, y, z, vx, vy, vz) {
-    mermiSil(id); const m = { id, tur, t: 0, x, y, z, vx, vy, vz, w: [rn(9) + 4, rn(5), rn(9)], q: new T.Quaternion().setFromEuler(_e.set(rn(3), rn(3), rn(3))), iz: 0 }, N = H.TUR_NO;
+  function mermiAt(id, tur, x, y, z, vx, vy, vz, el = null) {
+    mermiSil(id); const m = { id, tur, t: 0, ex: el ? el.x - x : 0, ey: el ? el.y - y : 0, ez: el ? el.z - z : 0, x, y, z, vx, vy, vz, w: [rn(9) + 4, rn(5), rn(9)], q: new T.Quaternion().setFromEuler(_e.set(rn(3), rn(3), rn(3))), iz: 0 }, N = H.TUR_NO;
     if (tur === 'd') { m.o = domatesYap(); scene.add(m.o); } else if (tur === 'ag') { topGeo ||= Sekil.kure(0.10, 14, 10); topMat ||= Alet.M.obez; m.o = new T.Mesh(topGeo, topMat); m.o.castShadow = true; scene.add(m.o); } else { m.ol = tur === 'un' ? 0.30 : tur === 'mantar' ? 0.95 : 0.85; m.n = nesneEkle(tur === 'un' ? N.cuval : tur === 'mantar' ? N.mantar : N.iksir); m.cy = TB[m.n.t].c.y * m.ol; } MR.set(id, m); mermiYaz(m); return m;
   }
-  function mermiYaz(m) { const t = m.t, x = m.x + m.vx * t, y = m.y + m.vy * t - 4.905 * t * t, z = m.z + m.vz * t; m.px = x; m.py = y; m.pz = z; if (m.o) { m.o.position.set(x, y, z); m.o.quaternion.copy(m.q); } else { _v2.set(0, -m.cy, 0).applyQuaternion(m.q); nesneKoy(m.n, x + _v2.x, y + _v2.y, z + _v2.z, m.q, m.ol); } }
+  function mermiYaz(m) { const t = m.t, k = max(0, 1 - t / 0.24) ** 2, x = m.x + m.vx * t + m.ex * k, y = m.y + m.vy * t - 4.905 * t * t + m.ey * k, z = m.z + m.vz * t + m.ez * k; m.px = x; m.py = y; m.pz = z; if (m.o) { m.o.position.set(x, y, z); m.o.quaternion.copy(m.q); } else { _v2.set(0, -m.cy, 0).applyQuaternion(m.q); nesneKoy(m.n, x + _v2.x, y + _v2.y, z + _v2.z, m.q, m.ol); } }
   function mermiYurut(dt) {
     for (const m of MR.values()) {
       m.t += dt; const w = hypot(...m.w); _q2.setFromAxisAngle(_v.set(m.w[0] / w, m.w[1] / w, m.w[2] / w), w * dt); m.q.premultiply(_q2); mermiYaz(m); m.iz += dt; if (m.iz > 0.018) { m.iz = 0; if (m.tur === 'd') { if (random() < 0.55) Efekt.damla(m.px, m.py, m.pz, m.vx * 0.12 + rn(0.4), rn(0.4), m.vz * 0.12 + rn(0.4), [0.5, 0.05, 0.02], 0.012); } else if (m.tur === 'un') Efekt.toz(m.px, m.py, m.pz, { renk: [0.86, 0.83, 0.77], boy: 0.07, buyu: 4, yogun: 0.4, omur: 0.8, v: [rn(0.2), 0, rn(0.2)] }); else if (m.tur === 'mantar') Efekt.pirilti(m.px, m.py, m.pz, 0x9dff9a, 1, 0.05, 0.6, 0.2); else if (m.tur === 'iksir') Efekt.pirilti(m.px, m.py, m.pz, m.renk || 0xb05aff, 2, 0.05, 0.7, 0.25); }
@@ -228,6 +228,8 @@ const Sahne = (() => {
     }
   }
   function mermiSil(id) { const m = MR.get(id); if (!m) return; MR.delete(id); if (m.o) scene.remove(m.o); if (m.n) nesneSil(m.n); }
+  // Patlayan alet: o türden en yakındaki mermi biter
+  function mermiBitir(tur, x, y, z) { let en = null, eu = 1e9; for (const m of MR.values()) if (m.tur === tur) { const u = hypot(m.px - x, m.py - y, m.pz - z); if (u < eu) { eu = u; en = m; } } if (en) mermiSil(en.id); }
   // İksir: elden çıkar, tam (x, y, z)'ye düşer. sure sn
   function iksirAt(no, a, x, y, z, renk = 0xb05aff) { const s = kis(hypot(x - a.x, z - a.z) / 15, 0.35, 1.1), id = 'ik' + no + '-' + (++nNo), m = mermiAt(id, 'iksir', a.x, a.y, a.z, (x - a.x) / s, (y - a.y) / s + 4.905 * s, (z - a.z) / s); m.son = s; m.renk = renk; return s; }
   // Domates bir yere çarptı: ezilir, suyu sıçrar, izi kalır ve duvarda aşağı süzülür
@@ -332,6 +334,7 @@ const Sahne = (() => {
   function sars(k) { sarsK = min(1, max(sarsK, k)); }
 
   // ================= Her kare =================
+  let kayX = 0, kayY = 0;
   const basan = [], denge = new T.Color(1, 1, 1);
   // d: { nokta: gölgenin odağı, uyku, agda, vurul, hizli, nisan }
   function ciz(dt, d = {}) {
@@ -339,7 +342,7 @@ const Sahne = (() => {
     if (istenen && !gokIs) { if (istenen === SAAT) istenen = ''; else if (Gok.varMi(istenen)) { gecK = min(1, gecK + dt * 2.6); if (gecK >= 1) { saatAyarla(istenen); istenen = ''; karart = 1; } } } if (!istenen) gecK = 0;
     const oyunda = kip === 'oyun'; if (oyunda) { karart = max(0, karart - dt * 1.7); fovE = yak(fovE, fovH + (d.hizli ? 6 : 0), 9, dt); kamera.position.copy(elP); kamera.lookAt(elH); } else menuKamera(dt);
     if (sarsK > 0.001) { const k = sarsK * sarsK * 0.10; kamera.position.x += sin(sn * 61) * k; kamera.position.y += sin(sn * 73 + 1) * k; kamera.rotateZ(sin(sn * 47) * sarsK * sarsK * 0.03); sarsK = max(0, sarsK - dt * 1.9); }
-    kamera.fov = fovE; kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); kamera.updateMatrixWorld(); gorunurluk();
+    kamera.fov = fovE; kamera.aspect = innerWidth / innerHeight; { const W = innerWidth, h_ = innerHeight, dar = W <= 760, x = oyunda || dar ? 0 : min(0.17, 230 / W), y = oyunda || !dar ? 0 : kip === 'menu' ? 0.18 : 0.27; kayX = yak(kayX, x, 5, dt); kayY = yak(kayY, y, 5, dt); if (kayX > 0.002 || kayY > 0.002) kamera.setViewOffset(W, h_, -kayX * W, kayY * h_, W, h_); else if (kamera.view) kamera.clearViewOffset(); } kamera.updateProjectionMatrix(); kamera.updateMatrixWorld(); gorunurluk();
     if (kip === 'menu') menuOyna(dt); else if (kadroK) kadroOyna(dt);
     esyaYurut(dt); suslerYurut(dt); mermiYurut(dt); parcaYurut(dt); agYurut(dt); yarasalar(dt); if (typeof Kedi !== 'undefined') Kedi.guncelle(dt, kamera); if (Avlu.kapi.g && abs(kapiA - kapiH) > 0.001) { kapiA = yak(kapiA, kapiH, 2.6, dt); Avlu.kapi.g.rotation.y = kapiA; }
     for (const h of HAL) if (h.m.visible) { h.t += dt; if (h.t >= h.s) h.m.visible = false; else h.m.material.uniforms.t.value = h.t / h.s; }
@@ -351,10 +354,11 @@ const Sahne = (() => {
     Gorsel.odakla(oyunda && d.nokta ? d.nokta : null, 1, d.hizli ? 0.4 : 0); Gorsel.ciz(scene, kamera, dt); yazilar(dt);
   }
 
+  const sureler = [];
   return {
-    hazirla, ciz, scene, get kamera() { return kamera; }, get hazir() { return hazirMi; }, get kip() { return kip; }, get saat() { return SAAT; }, get gece() { return GECE; }, get yagmur() { return YAG; }, get kamKat() { return kamKat; }, get olcu() { return { nesne: NES.length, parca: PRC.length, oynayan: OYN.size, kisi: KIS.size }; },
+    sureler, hazirla, ciz, scene, get kamera() { return kamera; }, get hazir() { return hazirMi; }, get kip() { return kip; }, get saat() { return SAAT; }, get gece() { return GECE; }, get yagmur() { return YAG; }, get kamKat() { return kamKat; }, get olcu() { return { nesne: NES.length, parca: PRC.length, oynayan: OYN.size, kisi: KIS.size }; },
     RENKLER, RENK_AD, hex, elle, fov(v) { fovH = v; }, sars, kipAyarla, kadro, saatAyarla, saatIste, saatHazirla, saatOran,
     esyalarKur, esyalarTemizle, esyaPoz, esyaAnlik, esyaGit, nesneEkle, nesneKoy, nesneSil, isaretKoy, hayaletGoster, susVur, susDuzelt, kir,
-    kisiYap, kisiHal, kisiCiz, kisiSil, elYeri, cadiDus, mermiAt, mermiSil, domatesVur, iksirAt, iksirPatla, cakilma, halka, tuzakKoy, tuzakSil, agKoy, etiketYap, etiketKoy, etiketSil, yaziGoster, ekrana, kapiAc, _ic: { TB, NES, SUSN, PRC, MR, CEKIM, KIS, get BOL() { return BOL; }, KG, gorunurluk, nesneCiz },
+    kisiYap, kisiHal, kisiCiz, kisiSil, elYeri, cadiDus, mermiAt, mermiSil, mermiBitir, domatesVur, iksirAt, iksirPatla, cakilma, halka, tuzakKoy, tuzakSil, agKoy, etiketYap, etiketKoy, etiketSil, yaziGoster, ekrana, kapiAc, _ic: { TB, NES, SUSN, PRC, MR, CEKIM, KIS, get BOL() { return BOL; }, KG, gorunurluk, nesneCiz },
   };
 })();

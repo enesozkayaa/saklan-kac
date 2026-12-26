@@ -91,14 +91,15 @@ if (isMainThread) {
         if (zemin) { e = 1; yn = 1; c[0] = CIM[0]; c[1] = CIM[1]; c[2] = CIM[2]; } else { e = vE; yn = vY; renk(hx, hy, hz, e, yn, k, c); } atla = -1; const px = hx + (e === 0 ? yn * 1e-3 : 0), py = hy + (e === 1 ? yn * 1e-3 : 0), pz = hz + (e === 2 ? yn * 1e-3 : 0);
         t0 *= c[0]; t1 *= c[1]; t2 *= c[2];
         for (let j = 0; j < NS; j++) { const Y = saat[j].yon, G = saat[j].gunes, nl = (e === 0 ? Y[0] : e === 1 ? Y[1] : Y[2]) * yn; if (nl <= 0) continue; const v = gecer(px, py, pz, Y[0], Y[1], Y[2], 1e9); if (v > 0) { const m = v * nl / Math.PI; Ls[j * 3] += t0 * G[0] * m; Ls[j * 3 + 1] += t1 * G[1] * m; Ls[j * 3 + 2] += t2 * G[2] * m; } }
-        if (px > -24.1 && px < 24.1 && pz > -18.1 && pz < 18.1 && py < T2) { const l = LAMBA[Math.floor(rnd() * LAMBA.length)], ax = l.x - px, ay = l.y - py, az = l.z - pz, d2 = ax * ax + ay * ay + az * az, d = Math.sqrt(d2), nl = (e === 0 ? ax : e === 1 ? ay : az) * yn / d; if (nl > 0) { const v = gecer(px, py, pz, ax / d, ay / d, az / d, d - 0.05); if (v > 0) ll += (t0 * 0.42 + t1 * 0.5 + t2 * 0.08) * l.I * LAMBA.length * nl * v / Math.max(0.12, d2) / Math.PI; } }
+        if (px > -24.1 && px < 24.1 && pz > -18.1 && pz < 18.1 && py < T2) { const l = LAMBA[Math.floor(rnd() * LAMBA.length)], ax = l.x - px, ay = l.y - py, az = l.z - pz, d2 = ax * ax + ay * ay + az * az, d = Math.sqrt(d2), nl = (e === 0 ? ax : e === 1 ? ay : az) * yn / d; if (nl > 0) { const v = gecer(px, py, pz, ax / d, ay / d, az / d, d - 0.05); if (v > 0) ll += (t0 * 0.42 + t1 * 0.5 + t2 * 0.08) * l.I * LAMBA.length * nl * v / (d2 + 0.9) / Math.PI; } }
         b++; const mt = Math.max(t0, t1, t2); if (b > 2) { const p = Math.min(0.95, mt * 1.6); if (rnd() > p) break; t0 /= p; t1 /= p; t2 /= p; }
         const u1 = rnd(), u2 = rnd() * 6.283185, r = Math.sqrt(u1), nn = Math.sqrt(1 - u1) * yn, a = Math.cos(u2) * r, bb = Math.sin(u2) * r; if (e === 0) { dx = nn; dy = a; dz = bb; } else if (e === 1) { dx = a; dy = nn; dz = bb; } else { dx = a; dy = bb; dz = nn; } ox = px; oy = py; oz = pz;
       }
       for (let j = 0; j < NS; j++) { const A = Math.min(Ls[j * 3], 25) * w, Bb = Math.min(Ls[j * 3 + 1], 25) * w, Cc = Math.min(Ls[j * 3 + 2], 25) * w, L = A * W3[0] + Bb * W3[1] + Cc * W3[2]; ph[j * 3] += A; ph[j * 3 + 1] += Bb; ph[j * 3 + 2] += Cc; f[j * 3] += L * Dx; f[j * 3 + 1] += L * Dy; f[j * 3 + 2] += L * Dz; }
       const L = Math.min(ll, 6) * w; lp += L; lx += L * Dx; ly += L * Dy; lz += L * Dz;
     }
-    for (const l of LAMBA) { const ax = l.x - x, ay = l.y - y, az = l.z - z, d2 = Math.max(0.16, ax * ax + ay * ay + az * az), d = Math.sqrt(d2), v = gecer(x, y, z, ax / d, ay / d, az / d, d - 0.05); if (v > 0) { const q = l.I * v / d2; lp += q; lx += q * ax / d; ly += q * ay / d; lz += q * az / d; } }
+    for (const l of LAMBA) { const ax = l.x - x, ay = l.y - y, az = l.z - z, d2 = Math.max(0.02, ax * ax + ay * ay + az * az), d = Math.sqrt(d2), v = gecer(x, y, z, ax / d, ay / d, az / d, d - 0.05); if (v > 0) { const q = l.I * v / (d2 + 0.9);      // lambanın dibi patlamasın: yumuşak tepe
+      lp += q; lx += q * ax / d; ly += q * ay / d; lz += q * az / d; } }
     const o = i * g; for (let j = 0; j < NS; j++) for (let q = 0; q < 3; q++) { R[o + j * 6 + q] = ph[j * 3 + q]; R[o + j * 6 + 3 + q] = f[j * 3 + q]; } R[o + NS * 6] = lp; R[o + NS * 6 + 1] = lx; R[o + NS * 6 + 2] = ly; R[o + NS * 6 + 3] = lz; R[o + g - 1] = 1;
   }
   parentPort.close();

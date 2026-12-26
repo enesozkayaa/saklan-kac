@@ -591,7 +591,7 @@ const Harita = (() => {
     // büyük eşyalar (kanepe, piyano, heykel…) kendi yerlerinde
     BUYUK_YER.forEach(([turler, x, z, y]) => { if (r() < 0.8) koy(sec(turler), x + (r() - 0.5) * 0.6, z + (r() - 0.5) * 0.6, y); });
     // fıçı ve sandıkların üstüne birer küçük eşya
-    esyalar.filter(e => e.sert && TURLER[e.t].k !== 'tabure').forEach(e => {
+    esyalar.filter(e => e.sert && !['tabure', 'kanepe', 'heykel', 'buyukSaksi', 'buyukSaat'].includes(TURLER[e.t].k)).forEach(e => {
       if (r() < 0.35) { const s = e.y < -1 ? 'bodrumMasa' : e.y > 6 ? 'simya' : e.z > 18 ? 'kuyu' : 'kiler'; const t = sec(SETLER[s]); const T = TURLER[TUR_NO[t]]; if (T.r < e.r) koy(t, e.x, e.z, e.y + e.h); }
     });
     // mobilyaların içi ve üstü

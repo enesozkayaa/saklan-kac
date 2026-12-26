@@ -254,7 +254,7 @@ float zPuruz = 1.0, zOyuk = 1.0, zEk = 0.0;
   function onar() {
     sorguUz = null; sorgu = null; sorguHazir = []; gpuMs = 0; pmrem = ortamRT = kupRT = null;
     Object.keys(P).forEach(a => { P[a] = null; }); sonK = ''; denendi = false; boyutla(true);
-    ONB.forEach(o => { o.l.shadow.map = o.sabit = o.yeni = o.canli = null; o.no = -1; }); onaranlar.forEach(f => f()); golgeYenile();
+    ONB.forEach(o => { o.l.shadow.map = o.sabit = o.yeni = o.canli = null; o.no = -1; }); kopyaP = null; onaranlar.forEach(f => f()); golgeYenile();
   }
 
   // ---------- Kalite değiştirme ----------
@@ -571,6 +571,17 @@ void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); vGl = 0.0; 
     const n = o.l.shadow.mapSize.x; if (o.boy !== n || o.yari !== yari) { o.boy = n; o.yari = yari; o.gecersiz = true; } const u = o.merkez.distanceTo(m);
     if (o.gecersiz || u > sicra) { o.hedef.copy(m); o.tam = true; o.no = 0; o.gecersiz = o.tazele = false; o.dilim = dilimle(o, scene); } else if (o.no < 0 && (u > esik || o.tazele)) { o.hedef.copy(m); o.no = 0; o.tazele = false; o.dilim = dilimle(o, scene); }
   }
+  // Saklanan haritayı bağlı olan haritaya kopyalar. blitFramebuffer bu işi Windows'ta çok yavaş yapıyordu (kare başına ~7 ms); tek üçgen çizmek 1 ms tutmaz.
+  let kopyaP = null;
+  function golgeKopya(kaynak) {
+    const gl = ren.getContext(), st = ren.state; if (!kopyaP) {
+      const yap = (t, k) => { const q = gl.createShader(t); gl.shaderSource(q, k); gl.compileShader(q); return q; }, p = gl.createProgram(); gl.attachShader(p, yap(gl.VERTEX_SHADER, '#version 300 es\nvoid main() { gl_Position = vec4( gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0 ); }'));
+      gl.attachShader(p, yap(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; uniform sampler2D t; out vec4 c; void main() { c = texelFetch( t, ivec2( gl_FragCoord.xy ), 0 ); gl_FragDepth = dot( c, vec4( 1.0 / ( 256.0 * 256.0 * 256.0 ), 1.0 / ( 256.0 * 256.0 ), 1.0 / 256.0, 1.0 ) * ( 255.0 / 256.0 ) ); }'));
+      gl.linkProgram(p); kopyaP = { p, vao: gl.createVertexArray() }; st.useProgram(p); gl.uniform1i(gl.getUniformLocation(p, 't'), 0);
+    }
+    const vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING); st.useProgram(kopyaP.p); st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D, ren.properties.get(kaynak.texture).__webglTexture); st.setBlending(T.NoBlending); st.setCullFace(T.CullFaceNone); st.buffers.color.setMask(true); st.buffers.depth.setTest(true); st.buffers.depth.setMask(true); st.buffers.depth.setFunc(T.AlwaysDepth);
+    gl.bindVertexArray(kopyaP.vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(vao); st.buffers.depth.setFunc(T.LessEqualDepth);
+  }
   function golgeYama() {
     const sm = ren.shadowMap, esas = sm.render, st = ren.state, gor = [];
     const sakla = scene => { gor.length = 0; for (const c of scene.children) gor.push(c, c.visible); }, geri = () => { for (let i = 0; i < gor.length; i += 2) gor[i].visible = gor[i + 1]; };
@@ -586,7 +597,7 @@ void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); vGl = 0.0; 
         }
         if (o.uzak && !o.iste && sh.map) continue; o.iste = false; golgeYerlestir(l, o.merkez, o.yari, uz);
         sakla(scene); for (const c of scene.children) { const s = c.userData.sabit; if (s === 1 || s === 3 || o.uzak && (s || !(c.userData.canli ??= CANLI.test(c.name)))) c.visible = false; }
-        ren.clear = () => { const a = ren.properties.get(o.sabit).__webglFramebuffer, b = ren.properties.get(sh.map).__webglFramebuffer, n = sh.map.width; st.bindFramebuffer(gl.READ_FRAMEBUFFER, a); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b); gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); st.bindFramebuffer(gl.READ_FRAMEBUFFER, null); };
+        ren.clear = () => golgeKopya(o.sabit);
         sh.needsUpdate = true; esas.call(sm, [l], scene, kamera); ren.clear = temizle; geri(); o.canli = sh.map;
       }
       if (digerleri) esas.call(sm, digerleri, scene, kamera); kamera.layers.mask = maske;
