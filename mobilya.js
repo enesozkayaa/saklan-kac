@@ -33,7 +33,11 @@ const Mobilya = (() => {
     if (o.yb > 1) { const n = max(2, round(W / 1.8)); for (let i = 0; i <= n; i++) F.k('idemir', 0.1 + (W - 0.2) * i / n, -0.22, 0.03, 0.04, 0.24, 0.05, DEMIR, 0.006); }
     if (kumes) { for (const y of [0.10, (o.raflar[0] || 0.9) + 0.05]) for (let i = 0; i < 9; i++) F.g('isaman', kure([0.30 + zar() * 0.16, 0.045, 0.22 + zar() * 0.1], 10, 5), yer(0.35 + (W - 0.7) * (i + 0.5) / 9, y + 0.005, D * (0.3 + zar() * 0.45), 0, zar() * 6), '#d8b765', { oyna: 0.2 }); }
     // kapaklar: açık duruyor
-    if (o.kapak) { const w = o.kapak === 2 ? W / 2 : W, H2 = h - 0.20; const G = F.ic(-0.03, 0.12, on, -PI / 2); kapak(G, w, H2, 1); if (o.kapak === 2) kapak(F.ic(W + 0.03, 0.12, on, -PI / 2), w, H2, -1); }
+    if (o.kapak) {
+      const K = o.kapak, w = K === 1 ? W : W / 2, H2 = h - 0.20;
+      if (K === 'duz') { kapak(F.ic(0, 0.12, on + 0.03, PI), w, H2, 1); kapak(F.ic(W, 0.12, on + 0.03, 0), w, H2, -1); }
+      else { const i = K === 'ic' ? 0.03 : -0.03; kapak(F.ic(i, 0.12, on, -PI / 2), w, H2, 1); if (K !== 1) kapak(F.ic(W - i, 0.12, on, -PI / 2), w, H2, -1); }
+    }
     function kapak(G, w, H2, s) { if (buz) { G.k(m, w / 2, 0, 0, w, H2, 0.058, '#cbd6d8', 0.02, { oyna: 0.02 }).k('icelik', w / 2, 0.12, -s * 0.031, w - 0.16, H2 - 0.24, 0.006, '#aeb8bb', 0.003).k('icelik', w - 0.10, H2 * 0.45, s * 0.052, 0.035, 0.34, 0.03, '#c9ced0', 0.012); [0.22, H2 - 0.34].forEach(y => G.k('icelik', 0.06, y, s * 0.036, 0.13, 0.12, 0.014, '#b9bfc1', 0.005)); } else { pano(G, w, H2, m, c, c2, { d: 0.05 }); kulp(G.ic(0, 0, 0, s > 0 ? 0 : PI), s * (w - 0.055), H2 * 0.5, 0.024); [0.16, H2 - 0.24].forEach(y => G.g('idemir', silindir(0.011, 0.011, 0.09, 8), yer(0.0, y, s * 0.028), DEMIR)); } }
   }
   function duvarRafi(k, o) {

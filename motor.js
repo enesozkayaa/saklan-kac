@@ -15,7 +15,7 @@ const Motor = (() => {
   const DOMATES_HIZ = 26;          // metre / saniye
   const ATIS_ARA = 0.2;            // iki atış arası en az (oyuncuda 0.25)
   const ENERJI_MAX = 100, ATIS_ENERJI = 12, ENERJI_DOLUM = 18;   // fırlatma barı
-  const DON_BEKLE = 0.6, YERLES_MESAFE = 8;
+  const DON_BEKLE = 0.45, YERLES_MESAFE = 8;      // oyuncu tarafı 0,6 sn bekler: ağdaki gecikme yüzünden istek geri çevrilmesin
   const IKSIR_BEKLE = 10, IKSIR_R = 4.5, IKSIR_GECIKME = 0.9, IKSIR_MENZIL = 26;
   const KOPYA_BEKLE = 5, KOPYA_EN_COK = 2;
   const ALAY_BEKLE = 15, ALAY_EN_COK = 6;
@@ -291,13 +291,15 @@ const Motor = (() => {
     if (YAP[ad](p, o, d) === false) return; p.aCd[i] = ALETLER[ad].bekle - 0.3; M.olaylar.push(['alet', p.no, ad]);
   }
   const yakinda = (q, x, y, z, R) => { const g = H_.govde(q.tur, q.takim === 'avci'), dy = Math.max(q.y - y, 0, y - q.y - g.h); return Math.hypot(q.x - x, dy, q.z - z) < R + g.r * 0.5; };
+  // gerçek eşyalar + eşya olmuş cadılar + kopyalar: hepsi aynı davransın ki hiçbiri kendini ele vermesin
+  const katilar = () => ({ esyalar: M.H.esyalar.concat(saklananlar().map(q => H_.kilik(q.tur, q.x, q.y || 0, q.z, 'o' + q.no)), M.kopyalar.map(k => H_.kilik(k.t, k.x, k.y, k.z, 'k' + k.id))).filter(Boolean) });
   // bakılan yerin altındaki zemin (en çok menzil kadar uzak)
-  function bakilanZemin(o, d, menzil) { const r = H_.isin(M.H, o, d, menzil), x = r.nokta[0] - d[0] * 0.15, z = r.nokta[2] - d[2] * 0.15; return { x, y: H_.zeminBul(M.H, x, z, r.nokta[1] + 0.12), z }; }
+  function bakilanZemin(o, d, menzil) { const H = katilar(), r = H_.isin(H, o, d, menzil), x = r.nokta[0] - d[0] * 0.15, z = r.nokta[2] - d[2] * 0.15; return { x, y: H_.zeminBul(H, x, z, r.nokta[1] + 0.12), z }; }
   const YAP = {
     un: (p, o, d) => { firlat(p, 'un', o, d, 15, 22); },
     mantar: (p, o, d) => { firlat(p, 'mantar', o, d, 13, 20); },
     ag: (p, o, d) => { firlat(p, 'ag', o, d, 19, 24); },
-    kedi: (p, o, d) => { const z = bakilanZemin(o, d, 9), h = H_.hareket(M.H, z.x, z.z, z.y, 0.2, 0.4); M.kediler = M.kediler.filter(k => k.no !== p.no); const k = { id: ++M.atisNo, no: p.no, x: h.x, y: z.y, z: h.z, yon: p.yon, t: KEDI_SURE, mod: 0, bek: 0.8, hx: h.x, hz: h.z, miyav: 1.2 }; M.kediler.push(k); M.olaylar.push(['kedi', k.id, +k.x.toFixed(2), +k.y.toFixed(2), +k.z.toFixed(2)]); },
+    kedi: (p, o, d) => { const z = bakilanZemin(o, d, 9), h = H_.hareket(katilar(), z.x, z.z, z.y, 0.2, 0.4); M.kediler = M.kediler.filter(k => k.no !== p.no); const k = { id: ++M.atisNo, no: p.no, x: h.x, y: z.y, z: h.z, yon: p.yon, t: KEDI_SURE, mod: 0, bek: 0.8, hx: h.x, hz: h.z, miyav: 1.2 }; M.kediler.push(k); M.olaylar.push(['kedi', k.id, +k.x.toFixed(2), +k.y.toFixed(2), +k.z.toFixed(2)]); },
     // halısıyla yere çakılır: yakındaki eşyalar savrulur (savrulmayan şüphelidir), dibindeki cadının canı yanar
     cakil: p => { M.bekleyen.push({ s: 0.42, f() { if (p.takim !== 'avci') return; const y = H_.zeminBul(M.H, p.x, p.z, p.y + 0.3); M.olaylar.push(['cakil', p.no, +p.x.toFixed(2), +y.toFixed(2), +p.z.toFixed(2)]); M.F.patlat(p.x, y + 0.05, p.z, CAKIL_R, 7.5); saklananlar().forEach(q => { if (yakinda(q, p.x, y + 0.4, p.z, CAKIL_CAN_R)) hasar(q, p); }); M.kopyalar.slice().forEach(k => { if (Math.hypot(k.x - p.x, k.z - p.z) < CAKIL_CAN_R && Math.abs(k.y - y) < 1.5) { M.kopyalar = M.kopyalar.filter(c => c !== k); M.olaylar.push(['kopyaGit', k.id, 1]); } }); } }); },
     sarimsak: (p, o, d) => { const z = bakilanZemin(o, d, 9); const B = M.tuzaklar.filter(t => t.no === p.no); if (B.length >= 2) { M.tuzaklar = M.tuzaklar.filter(t => t !== B[0]); M.olaylar.push(['tuzakGit', B[0].id, -1]); } const t = { id: ++M.atisNo, no: p.no, x: z.x, y: z.y, z: z.z, s: 1 }; M.tuzaklar.push(t); M.olaylar.push(['tuzak', t.id, +t.x.toFixed(2), +t.y.toFixed(2), +t.z.toFixed(2)]); },
@@ -332,7 +334,7 @@ const Motor = (() => {
     k.bek -= dt; let en = null, eu = KEDI_R; saklananlar().forEach(q => { const u = Math.hypot(q.x - k.x, q.z - k.z); if (u < eu && Math.abs(q.y - k.y) < 2.4) { eu = u; en = q; } });
     if (k.bek <= 0) { const a = rnd() * 6.283; if (en) { const u = 0.9 + rnd() * 1.3; k.hx = en.x + Math.sin(a) * u; k.hz = en.z + Math.cos(a) * u; k.bek = 2.2 + rnd() * 1.6; } else { const u = 2 + rnd() * 3.5; k.hx = k.x + Math.sin(a) * u; k.hz = k.z + Math.cos(a) * u; k.bek = 1.6 + rnd() * 1.6; } }
     const dx = k.hx - k.x, dz = k.hz - k.z, u = Math.hypot(dx, dz), hz = en ? 2.6 : 1.7;
-    if (u > 0.2) { const h = H_.hareket(M.H, k.x + dx / u * hz * dt, k.z + dz / u * hz * dt, k.y, 0.17, 0.35); if (Math.hypot(h.x - k.x, h.z - k.z) < hz * dt * 0.3) k.bek = Math.min(k.bek, 0.15); k.x = h.x; k.z = h.z; k.y += (Math.min(h.zemin, k.y + 0.3) - k.y) * Math.min(1, dt * 12); let f = Math.atan2(dx, dz) - k.yon; k.yon += Math.atan2(Math.sin(f), Math.cos(f)) * Math.min(1, dt * 9); k.mod = en ? 2 : 1; }
+    if (u > 0.2) { const h = H_.hareket(katilar(), k.x + dx / u * hz * dt, k.z + dz / u * hz * dt, k.y, 0.17, 0.35); if (Math.hypot(h.x - k.x, h.z - k.z) < hz * dt * 0.3) k.bek = Math.min(k.bek, 0.15); k.x = h.x; k.z = h.z; k.y += (Math.min(h.zemin, k.y + 0.3) - k.y) * Math.min(1, dt * 12); let f = Math.atan2(dx, dz) - k.yon; k.yon += Math.atan2(Math.sin(f), Math.cos(f)) * Math.min(1, dt * 9); k.mod = en ? 2 : 1; }
     else { k.mod = en ? 3 : 0; if (en) { let f = Math.atan2(en.x - k.x, en.z - k.z) - k.yon; k.yon += Math.atan2(Math.sin(f), Math.cos(f)) * Math.min(1, dt * 6); } }
     k.miyav -= dt; if (k.miyav <= 0) { k.miyav = en ? 1.1 + eu * 0.32 + rnd() * 0.6 : 3.4 + rnd() * 2; M.olaylar.push(['miyav', k.id, en ? 1 : 0]); }
   }

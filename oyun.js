@@ -5,7 +5,7 @@
 // =============================================================
 
 const Oyun = (() => {
-  const SURUM = 9;   // sw.js ONBELLEK numarasıyla aynı tut; oyuncular farklı sürümdeyse uyarı çıkar
+  const SURUM = 10;   // sw.js ONBELLEK numarasıyla aynı tut; oyuncular farklı sürümdeyse uyarı çıkar
   const $ = id => document.getElementById(id);
   const H_ = Harita, T_ = Harita.TURLER;
   const kanvas = $('sahne');
@@ -209,12 +209,12 @@ const Oyun = (() => {
     m.p.forEach(d => durumUygula(d, true)); oyun.k.forEach(v => { v.acik = v.sevinc = false; });
     const v = benimV();
     girdiSifirla();
-    ben = v ? { x: v.x, y: v.y, z: v.z, yon: v.yon, kilit: false, cd: 0, iksirCd: 0, kopyaCd: 0, alayCd: 0, aletCd: [0, 0], dal: 0, vurulT: 0, uykuK: 0, agK: 0, secili: -1, sonYolla: 0, turKilit: 0, yerde: true, kam: null, harcanan: 0 } : null;
+    ben = v ? { x: v.x, y: v.y, z: v.z, yon: v.yon, kilit: false, cd: 0, donCd: 0, sira: null, dusus: false, iksirCd: 0, kopyaCd: 0, alayCd: 0, aletCd: [0, 0], dal: 0, vurulT: 0, uykuK: 0, agK: 0, secili: -1, sonYolla: 0, turKilit: 0, yerde: true, kam: null, harcanan: 0 } : null;
     oyun.yaw = v ? v.yon : 0; oyun.pitch = -0.15; kam.t = 0;
     ekranGoster('hud'); mikCiz();
     $('akis').innerHTML = '';
     if (v?.takim === 'avci') buyukYazi('', '', 1);      // kulübe kutusu zaten ne yapılacağını söylüyor
-    else buyukYazi('Cadısın', dokun ? 'Uç, 🎯 ile bir eşya seç, 📍 ile saklan.' : 'Uç, E ile bir eşya seç, sol tık ile saklan.', 2800);
+    else buyukYazi('Cadısın', dokun ? 'Uç, bir eşyaya bak, ✨ ile o eşya ol. Sonra kıpırdama!' : 'Uç, bir eşyaya bak, E ile o eşya ol. Sonra kıpırdama!', 3600);
     if (HAVA[m.saat]) akis(HAVA[m.saat]);
     Ses.gong();
     ipucuCiz(); puanTabloCiz(); Ag.sesGuncelle();
@@ -279,7 +279,7 @@ const Oyun = (() => {
         (o[1] || []).forEach(([no, t]) => {
           const v = oyun.k.get(no); if (!v) return;
           Efekt.cadiDuman(v.x, v.y, v.z, 0xc88aff, Math.max(0.5, T_[t].h)); v.tur = t;
-          if (no === bn && ben) { ben.turKilit = 0.6; ben.kilit = !!T_[t].duvar; buyukYazi('Rastgele dönüşüm!', `Artık ${T_[t].emo} ${T_[t].ad} oldun!`, 2200); }
+          if (no === bn && ben) { Object.assign(ben, { turKilit: 0.6, donCd: DON_ARA, sira: null, dusus: false, kilit: !!T_[t].duvar }); buyukYazi('Rastgele dönüşüm!', `Artık ${T_[t].emo} ${T_[t].ad} oldun!`, 2200); }
         });
         Ses.zorDon();
         if (benimV()?.takim === 'avci') akis('🎲 Cadılar rastgele şekillere büründü!');
@@ -307,7 +307,7 @@ const Oyun = (() => {
         break;
       }
       case 'kopya': {
-        const [, id, t, x, y, z, yon, sahip] = o; const n = Sahne.nesneEkle(t); Sahne.nesneKoy(n, x, y, z, yon); oyun.kopyalar.set(id, { n, t, x, y, z, yon });
+        const [, id, t, x, y, z, yon, sahip] = o; const n = Sahne.nesneEkle(t); Sahne.nesneKoy(n, x, y, z, yon); Sahne.zincirle(n, x, y, z); oyun.kopyalar.set(id, { n, t, x, y, z, yon });
         if (ben_(sahip)) { Ses.kopya({ x, y, z }); akis('👥 Sahte kopya koydun', 'iyi'); Efekt.pirilti(x, y + T_[t].h * 0.5, z, 0xc88aff, 16, 0.4, 0.8, 0.8); }
         break;
       }
@@ -319,9 +319,10 @@ const Oyun = (() => {
       }
       case 'don': {
         const [, no, t] = o, v = oyun.k.get(no); if (!v) break;
+        if (!ben_(no) && Math.hypot(v.x - v.hx, v.y - v.hy, v.z - v.hz) > 0.8) { v.x = v.hx; v.y = v.hy; v.z = v.hz; v.yon = v.hyon; }      // yeni yerinde belirir, oraya kayarak gitmez
         Efekt.cadiDuman(v.hx, v.hy, v.hz, t < 0 ? 0x7affb0 : 0xb46aff, t < 0 ? 1.3 : Math.max(0.5, Math.min(2.5, T_[t].h)));
         (t < 0 ? Ses.cadi : Ses.don)({ x: v.hx, y: v.hy, z: v.hz });
-        if (ben_(no)) akis(t < 0 ? '🧹 Yeniden cadı oldun, uçabilirsin' : `🎭 ${T_[t].emo} ${T_[t].ad} oldun. Kıpırdama!`, 'iyi');
+        if (ben_(no)) akis(t < 0 ? '🧹 Yeniden cadı oldun, uçabilirsin' : `🎭 ${adi(t)} oldun. Kıpırdama! (${dokun ? '🧹' : 'F'}: yeniden cadı)`, 'iyi');
         break;
       }
       case 'alay': {
@@ -361,7 +362,7 @@ const Oyun = (() => {
         const [, no, t, x0, y0, z0, x1, y1, z1, yon, eid] = o, v = oyun.k.get(no); if (!v) break;
         Efekt.cadiDuman(x0, y0, z0, 0x6ad0ff, 1); Efekt.cadiDuman(x1, y1, z1, 0x6ad0ff, 1); Ses.degis?.({ x: x0, y: y0, z: z0 }); Ses.degis?.({ x: x1, y: y1, z: z1 });
         Object.assign(v, { x: x1, y: y1, z: z1, yon, hx: x1, hy: y1, hz: z1, hyon: yon, tur: t }); const e = eid >= 0 && oyun.H.esyalar[eid]; if (e) { e.x = x0; e.y = y0; e.z = z0; e.q = e.p = null; Sahne.esyaAnlik(e); }
-        if (ben_(no) && ben) { Object.assign(ben, { x: x1, y: y1, z: z1, yon, turKilit: 0.6, vy: 0, kilit: t >= 0 && !!T_[t].duvar }); kam.t = 0; akis('🔄 Yer değiştirdin!', 'iyi'); }
+        if (ben_(no) && ben) { Object.assign(ben, { x: x1, y: y1, z: z1, yon, turKilit: 0.6, donCd: DON_ARA, sira: null, dusus: false, vy: 0, kilit: t >= 0 && !!T_[t].duvar }); kam.t = 0; akis('🔄 Yer değiştirdin!', 'iyi'); }
         break;
       }
       case 'sahteSes': { const [, x, y, z, tur] = o; Ses.islik(tur, { x, y, z }); Sahne.yaziGoster(x, y + 0.5, z, '🎵', '#ffe06a', 1, 1.6); break; }
@@ -480,13 +481,10 @@ const Oyun = (() => {
     }
     if (t !== 'saklanan') return;
     const esya = v.tur >= 0;
-    if (ad === 'iki') {
-      if (hedef.sekil) sekilSec(hedef.sekil.t);
-      else akis('🎯 Önce nişangâhla bir şeye bak, sonra E', 'kotu');
-    }
+    if (ad === 'iki') donus();
     if (ad === 'menu') menuAc();
     if (ad === 'ana' && !esya) yerles();
-    if (ad === 'cadi' && esya) { eve({ tip: 'cadi' }); v.tur = -1; ben.turKilit = 0.5; ben.kilit = false; }
+    if (ad === 'cadi' && esya) cadiOl();
     if (ad === 'gezinti') {
       // hareketi kilitle: eşya yerinde kalır, kamera serbestçe gezer
       ben.gezinti = !ben.gezinti;
@@ -495,23 +493,58 @@ const Oyun = (() => {
       return;
     }
     if (ad === 'kilit' && esya) { ben.kilit = !ben.kilit; akis(ben.kilit ? '🔒 Dönme kilitlendi: etrafa bakabilirsin' : '🔓 Kilit açıldı', ''); }
-    if (ad === 'kopya') {
-      if (!oyun.ayar.kopya) return;
-      if (ben.secili < 0) return akis('👥 Önce E ile bir şekil seç', 'kotu');
-      if (ben.kopyaCd > 0) return;
-      const y = hedef.yer;
-      if (!y || !y.uygun) return akis('👥 Baktığın yere sığmıyor', 'kotu');
-      eve({ tip: 'kopya', t: ben.secili, x: y.x, h: y.y, z: y.z, y: +y.yon.toFixed(2) });
-      ben.kopyaCd = Motor.KOPYA_BEKLE + 0.2;
-    }
+    if (ad === 'kopya') kopyaKoy();
     if (ad === 'alay') {
       if (!oyun.ayar.ses || oyun.faz !== 'ara' || ben.alayCd > 0) return;
       eve({ tip: 'alay' }); ben.alayCd = Motor.ALAY_BEKLE + 0.2;
     }
   }
-  function sekilSec(t) {
-    ben.secili = t; Ses.kopya();
-    akis(`🎯 Seçilen şekil: ${T_[t].emo} ${T_[t].ad}${T_[t].duvar ? ' (duvara asılır)' : ''}`, 'iyi');
+  const adi = t => `${T_[t].emo} ${T_[t].ad}`;
+  // Neden olmadı: hep gerçek sebep yazılır
+  const NEDEN = {
+    dar: t => `${adi(t)} buraya sığmıyor: biraz açık bir yere geç`, yuksek: () => 'Çok yüksektesin: biraz alçal', uzak: () => 'Çok uzak: biraz yaklaş',
+    duvar: t => `${adi(t)} duvara asılır: bir duvara yaklaş`, tavan: t => `${adi(t)} tavana asılır: tavanı olan bir yere gir`,
+  };
+  const DON_ARA = 0.6;      // iki dönüşüm arası
+  // E / sağ tık: bakılan şeye hemen dönüş. Cadıyken de olur, eşyayken başka eşyaya geçmek için de
+  function donus(s = hedef.sekil) {
+    const v = benimV(), tus = dokun ? '✨' : 'E';
+    if (ben.gezinti) return akis(`🎥 Kamera geziyor: dönüşmek için önce ${dokun ? '🎥' : 'X'} ile geri dön`, 'kotu');
+    if (!s) { Ses.bos(); return akis(hedef.uzakta ? `🎯 ${adi(hedef.uzakta.t)} çok uzak: yaklaş, sonra ${tus}` : hedef.bosa ? `🎯 Buna dönüşülmez. Bir eşyaya, tabloya ya da fenere bak, sonra ${tus}` : `🎯 Ortadaki nişanı bir eşyanın üstüne getir, sonra ${tus}`, 'kotu'); }
+    if (v.tur === s.t) { ben.sira = null; return akis(`🎭 Zaten ${adi(s.t)} oldun`, ''); }
+    if (ben.donCd > 0) { ben.sira = () => donus(s); return; }      // üst üste basınca kaybolmasın: sırası gelince olur
+    const t = s.t, o = { yon: oyun.yaw, boy: H_.govde(v.tur, false).h, menzil: 9.2, kaynak: T_[t].duvar ? s : null };
+    let q = H_.kilikYeri(yerler(false), t, ben.x, ben.y, ben.z, o); if (q.neden === 'dar') q = H_.kilikYeri(cevre, t, ben.x, ben.y, ben.z, o);
+    ben.secili = t;
+    if (q.neden) { Ses.bos(); return akis('❌ ' + NEDEN[q.neden](t), 'kotu'); }
+    burun(t, q);
+  }
+  // t şekline bürün. tam: tam gösterilen yere; yoksa havadaysan olduğun yerde dönüşüp yere düşersin
+  function burun(t, q, tam) {
+    const v = benimV(), T = T_[t], havada = !tam && !T.duvar && T.k !== 'avize' && ben.y - q.y > 0.6, y = havada ? ben.y : q.y;
+    eve({ tip: 'yerles', t, x: q.x, h: +y.toFixed(3), z: q.z, y: +q.yon.toFixed(2) });
+    const k = [ben.x - q.x, ben.y - y, ben.z - q.z]; kam.kay = Math.hypot(...k) < 3.4 ? k : null;      // yakına geçince kamera sıçramaz, süzülür
+    Object.assign(ben, { x: q.x, y, z: q.z, yon: q.yon, turKilit: 0.5, donCd: DON_ARA, kilit: !!T.duvar, vy: 0, dusus: havada, yerde: !havada, tirmanis: false, secili: t });
+    Object.assign(v, { tur: t, x: q.x, y, z: q.z, yon: q.yon });
+  }
+  function cadiOl() {
+    if (ben.donCd > 0) { if (!dokun) ben.sira = cadiOl; return; }      // telefonda ✨ ile 🧹 aynı yerde: çift dokunuş geri çevirmesin
+    const v = benimV(); if (v.tur < 0) return;
+    eve({ tip: 'cadi' }); v.tur = -1; Object.assign(ben, { turKilit: 0.5, donCd: DON_ARA, kilit: false, dusus: false });
+  }
+  // R: sahte kopya. Baktığın yer uygunsa oraya, değilse hemen önüne ya da çevrendeki en yakın boş yere
+  function kopyaKoy() {
+    const v = benimV();
+    if (!oyun.ayar.kopya) return akis('👥 Sahte kopya bu odada kapalı', 'kotu');
+    if (ben.kopyaCd > 0) { Ses.bos(); return akis(`👥 Yeni kopya ${Math.ceil(ben.kopyaCd)} saniye sonra`, ''); }
+    const t = v.tur >= 0 ? v.tur : ben.secili >= 0 ? ben.secili : hedef.sekil ? hedef.sekil.t : -1;
+    if (t < 0) { Ses.bos(); return akis(`👥 Kopya neye benzesin? Bir eşyaya bak, sonra ${dokun ? '👥' : 'R'}`, 'kotu'); }
+    const Y = yerler(true), g = H_.govde(v.tur, false), T = T_[t]; ben.secili = t;
+    let q = ben.gezinti ? null : nisanYeri(t, Y, v.tur < 0);      // cadıyken hayaletin durduğu yere
+    if (!q || !q.uygun) q = H_.kilikYeri(Y, t, ben.x, ben.y, ben.z, { yon: oyun.yaw, boy: g.h, bas: g.r + T.r + 0.25, son: g.r + T.r + 4, menzil: 8 });
+    if (q.neden) { Ses.bos(); return akis('👥 ' + NEDEN[q.neden](t), 'kotu'); }
+    eve({ tip: 'kopya', t, x: q.x, h: q.y, z: q.z, y: +q.yon.toFixed(2) });
+    ben.kopyaCd = Motor.KOPYA_BEKLE + 0.2;
   }
   // Bütün şekillerin listesi
   function menuAc() {
@@ -526,13 +559,11 @@ const Oyun = (() => {
     if (!e.target.closest('.izgara') || e.target.id === 'menuKapat') $('sekilMenu').classList.add('gizli');
   });
   function yerles() {
-    if (ben.secili < 0) { akis(dokun ? '🎯 Önce bir şeye bakıp 🎯 düğmesine bas' : '🎯 Önce bir şeye bakıp E tuşuna bas', 'kotu'); return; }
-    const y = hedef.yer;
-    if (!y || !y.uygun) { akis('❌ Oraya sığmıyor ya da çok uzak', 'kotu'); return; }
-    const v = benimV();
-    eve({ tip: 'yerles', t: ben.secili, x: y.x, h: y.y, z: y.z, y: +y.yon.toFixed(2) });
-    Object.assign(ben, { x: y.x, y: y.y, z: y.z, yon: y.yon, turKilit: 0.5, kilit: !!T_[ben.secili].duvar });
-    v.tur = ben.secili; v.x = y.x; v.y = y.y; v.z = y.z;
+    if (ben.secili < 0) return donus();      // daha hiçbir şeye dönüşmediyse sol tık da E gibi çalışır
+    if (ben.donCd > 0) { ben.sira = yerles; return; }
+    const y = hedef.yer; if (benimV().tur >= 0 || !y) return;
+    if (!y.uygun) { Ses.bos(); akis('❌ ' + NEDEN[y.neden](ben.secili), 'kotu'); return; }
+    burun(ben.secili, y, true);
   }
   function at() {
     const v = benimV();
@@ -546,16 +577,16 @@ const Oyun = (() => {
   function iksirAt() {
     if (!oyun.ayar.iksir || oyun.faz !== 'ara' || ben.iksirCd > 0 || benimV().uyku) return;
     const { o, d } = bakisIsini();
-    const r = H_.isin(oyun.H, o, d, Motor.IKSIR_MENZIL);
+    const r = H_.isin(cevre, o, d, Motor.IKSIR_MENZIL);      // eşya olmuş cadıya da gerçek eşya gibi çarpar
     let [x, y, z] = r.nokta;
     x -= d[0] * 0.1; z -= d[2] * 0.1;
-    y = H_.zeminBul(oyun.H, x, z, y + 0.1);
+    y = H_.zeminBul(cevre, x, z, y + 0.1);
     eve({ tip: 'iksir', x: +x.toFixed(2), h: +y.toFixed(2), z: +z.toFixed(2) });
     ben.iksirCd = Motor.IKSIR_BEKLE + 0.2;
   }
 
   // ---------- Kamera ve nişan ----------
-  const kam = { poz: new THREE.Vector3(), d: [0, 0, 1], t: 0, sn: 0, dt: 0.016 };
+  const kam = { poz: new THREE.Vector3(), d: [0, 0, 1], t: 0, sn: 0, dt: 0.016, kay: null, hy: 0, uz: 0, om: 0 };
   function bakisIsini() { return { o: [kam.poz.x, kam.poz.y, kam.poz.z], d: kam.d.slice() }; }
   function kameraGuncelle() {
     const v = benimV(); if (!v) return;
@@ -589,8 +620,11 @@ const Oyun = (() => {
       if (v.takim === 'avci') { hY = 1.8; uzak = 3.4; omuz = 0.85; }
       else if (v.tur < 0) { hY = 1.45; uzak = 3.3; omuz = 0.75; }
       else { const T = T_[v.tur]; hY = Math.max(0.3, T.h + 0.25); uzak = 1.6 + Math.min(2.5, T.h * 1.6 + T.r * 1.6); }
+      // şekil değişince kamera sıçramaz, yeni boya ve yere süzülür
+      const ak = kam.t ? Math.min(1, kam.dt * 9) : 1; kam.hy += (hY - kam.hy) * ak; kam.uz += (uzak - kam.uz) * ak; kam.om += (omuz - kam.om) * ak; hY = kam.hy; uzak = kam.uz; omuz = kam.om;
+      let kx = 0, ky = 0, kz = 0; if (kam.kay) { const s = Math.exp(-kam.dt * 10); [kx, ky, kz] = kam.kay = kam.kay.map(q => q * s); if (Math.abs(kx) + Math.abs(ky) + Math.abs(kz) < 0.01) kam.kay = null; }
       const sagX = -Math.cos(oyun.yaw), sagZ = Math.sin(oyun.yaw);
-      const hx = ben.x + sagX * omuz, hy = ben.y + hY, hz = ben.z + sagZ * omuz;
+      const hx = ben.x + kx + sagX * omuz, hy = ben.y + ky + hY, hz = ben.z + kz + sagZ * omuz;
       const geri = [-d[0], -d[1], -d[2]];
       const r = H_.isin(null, [hx, hy, hz], geri, uzak + 0.3);
       const t0 = Math.max(0.25, Math.min(uzak, r.t - 0.25)), t = kam.t = !kam.t || t0 < kam.t ? t0 : kam.t + (t0 - kam.t) * Math.min(1, kam.dt * 5);      // engel gelince hemen yaklaşır, açılınca yavaşça uzaklaşır
@@ -612,64 +646,70 @@ const Oyun = (() => {
   function esyaAsili(v) { const T = T_[v.tur]; return !!(T && (T.duvar || T.k === 'avize')); }
   // Aşçı saklanma süresince kulübede, gözü açık bekler
   function kulubede() { const v = benimV(); return !!(oyun && v && ben && v.takim === 'avci' && oyun.faz === 'saklan'); }
-  // Işının çarptığı yüzeyin dışa bakan yönü
-  function yuzeyYonu(r, d) {
-    const p = r.nokta;
-    if (r.tip === 'mobilya' && r.ref && r.ref.x0 !== undefined) {
-      const k = r.ref, f = [[Math.abs(p[0] - k.x0), [-1, 0, 0]], [Math.abs(p[0] - k.x1), [1, 0, 0]], [Math.abs(p[1] - k.y0), [0, -1, 0]], [Math.abs(p[1] - k.y1), [0, 1, 0]], [Math.abs(p[2] - k.z0), [0, 0, -1]], [Math.abs(p[2] - k.z1), [0, 0, 1]]];
-      return f.sort((a, b) => a[0] - b[0])[0][1];
-    }
-    if (r.tip === 'duvar') { const i = [0, 1, 2].sort((a, b) => Math.abs(d[b]) - Math.abs(d[a]))[0]; const n = [0, 0, 0]; n[i] = -Math.sign(d[i]); return n; }
-    if (r.ref && r.ref.x !== undefined && r.ref.z !== undefined) {
-      const top = r.ref.y1 ?? ((r.ref.y || 0) + (r.ref.h || 0));
-      if (Math.abs(p[1] - top) < 0.03) return [0, 1, 0];
-      const L = Math.hypot(p[0] - r.ref.x, p[2] - r.ref.z) || 1; return [(p[0] - r.ref.x) / L, 0, (p[2] - r.ref.z) / L];
-    }
-    return [0, 1, 0];
+  // ---------- Çevre: gerçek eşyalar + eşya olmuş cadılar + sahte kopyalar ----------
+  // Kılıklar herkes için gerçek eşya gibi katıdır. Her karede bir kez kurulur (ekler: kılıklar, asili: duvardakiler)
+  const cevre = { esyalar: [], ekler: [], asili: [] };
+  function cevreKur() {
+    const bn = benimNo(), E = cevre.ekler, A = cevre.asili; E.length = A.length = 0;
+    const koy = (t, x, y, z, yon, id) => { if (T_[t].duvar) A.push({ t, x, y, z, yon }); else E.push(H_.kilik(t, x, y, z, id)); };
+    oyun.k.forEach((v, no) => { if (no !== bn && v.takim === 'saklanan' && v.tur >= 0 && !v.acik) koy(v.tur, v.x, v.y, v.z, v.yon, 'o' + no); });
+    oyun.kopyalar.forEach((k, id) => koy(k.t, k.x, k.y, k.z, k.yon, 'k' + id));
+    cevre.esyalar = E.length ? oyun.H.esyalar.concat(E) : oyun.H.esyalar;
   }
-  // Saklanan için: bakılan şekil (seçmek) ve yerleşilecek yer (hayalet)
+  // Yer ararken: kimsenin üstüne gelmesin. kendim: ben de sayılırım (kopya koyarken)
+  function yerler(kendim) {
+    const bn = benimNo(), insan = [], asili = cevre.asili.slice();
+    oyun.k.forEach((v, no) => {
+      if (no === bn ? !kendim : v.takim !== 'avci' && !(v.takim === 'saklanan' && v.tur < 0)) return;
+      const g = H_.govde(v.tur, v.takim === 'avci'); if (v.tur >= 0 && v.takim === 'saklanan' && T_[v.tur].duvar) asili.push({ t: v.tur, x: v.x, y: v.y, z: v.z, yon: v.yon }); else insan.push({ x: v.x, y: v.y, z: v.z, r: g.r, h: g.h });
+    });
+    return { esyalar: cevre.esyalar, asili, insan };
+  }
+  const benden = q => Math.hypot(q.x - ben.x, q.y - ben.y, q.z - ben.z);
+  // Nişanın gösterdiği yere t şekli konabilir mi? { x, y, z, yon, uygun, neden }
+  // kis: çok uzağa bakılıyorsa o yönde yetişilebilen yer. hizli: her karede çağrılıyor, dar yerin çevresi saniyede en çok 8 kez aranır
+  const mikna = { t: -1, sn: -9, q: null };
+  function nisanYeri(t, Y, kis, hizli) {
+    const T = T_[t], { o, d } = bakisIsini(), r = H_.isin(Y, o, d, 18), n = H_.yuzeyYonu(r, d), yon = oyun.yaw + Math.PI, M = Motor.YERLES_MESAFE, N = r.nokta;
+    if (T.duvar) {
+      const ham = { x: N[0] + n[0] * 0.03, y: N[1] - T.h / 2, z: N[2] + n[2] * 0.03, yon: Math.atan2(n[0], n[2]), uygun: false };
+      if (r.tip !== 'mobilya' || Math.abs(n[1]) > 0.5) return { ...ham, yon, neden: 'duvar' }; if (benden(ham) > M) return { ...ham, neden: 'uzak' };
+      const q = H_.duvarNokta(Y, t, ham.x, ham.y, ham.z, n[0], n[2]); return q && benden(q) <= M + 0.5 ? { ...q, uygun: true } : { ...ham, neden: 'dar' };
+    }
+    let P = { x: N[0] - d[0] * 0.06, y: N[1] - d[1] * 0.06, z: N[2] - d[2] * 0.06 };
+    if (kis) for (let u = r.t; u > 0 && benden(P) > M - 0.3; u -= 0.3) P = { x: o[0] + d[0] * u, y: o[1] + d[1] * u, z: o[2] + d[2] * u };
+    const { x, z } = P, ham = { x, y: H_.zeminBul(Y, x, z, P.y + 0.05), z, yon, uygun: false };
+    if (T.k === 'avize') { if (Math.hypot(x - ben.x, z - ben.z) > M) return { ...ham, neden: 'uzak' }; const q = H_.tavanYeri(Y, t, x, ham.y, z, { yon: oyun.yaw, son: 1.3 }); return q.neden ? { ...ham, neden: q.neden } : { ...q, uygun: benden(q) <= M + 0.5, neden: 'uzak' }; }
+    if (benden(ham) > M) return { ...ham, neden: kis ? 'yuksek' : 'uzak' };
+    const q = H_.sigar(Y, t, x, ham.y, z); if (q && H_.insansiz(Y, q, T.r, T.h)) return { ...q, yon, uygun: true };
+    // tam orası darsa mıknatıs gibi en yakın boş yere yapışır
+    if (!hizli || mikna.t !== t || kam.sn - mikna.sn > 0.12) { const e = H_.kilikYeri(Y, t, x, ham.y, z, { yon, bas: 0.35, son: Math.max(1.2, T.r + 0.6), boy: T.h, inis: 2.5 }); Object.assign(mikna, { t, sn: kam.sn, q: e.neden || benden(e) > M + 0.5 ? null : { ...e, yon } }); }
+    return mikna.q ? { ...mikna.q, uygun: true } : { ...ham, neden: 'dar' };
+  }
+  // Işının değdiği şey hangi şekil? (eşya, eşya olmuş arkadaş, süs, büyük mobilya) Yoksa null
+  function sekilBul(r) {
+    const q = r.ref; if (!q) return null;
+    if (r.tip === 'esya') return { t: q.t, x: q.x, y: q.y, z: q.z, r: q.r, yon: q.yon || 0, n: q.n };
+    if (r.tip === 'sus') { const t = H_.TUR_NO[H_.SUS_TUR[q.tip]]; return t === undefined || (q.tip === 'pencere' && !q.kapali) ? null : { t, x: q.x, y: q.tip === 'agacTepe' ? 0 : q.y, z: q.z, r: Math.min(1, q.r), yon: q.ry || 0 }; }
+    if (r.tip !== 'mobilya') return null;
+    const m = q.m, buyuk = { kasa: 'kasa', toprak: 'tarla', agac: 'agac', metal: 'depo', sandalye: 'sandalye' }[m] || (m === 'tas' && q.r ? 'kuyu' : null)
+      || ((m === 'tugla' || m === 'cati') && q.y0 >= H_.CATI - 0.01 ? 'catiKulube' : null) || (m === 'tugla' && q.y1 > H_.CATI + 1 && q.y0 < H_.CATI ? 'baca' : null); if (!buyuk) return null;
+    const t = H_.TUR_NO[buyuk]; return { t, x: q.x ?? r.nokta[0], y: q.y0 ?? 0, z: q.z ?? r.nokta[2], r: Math.min(1.6, T_[t].r), yon: 0 };
+  }
+  // Saklanan için her karede: neye bakıyor (E ile o olur), son şekliyle nereye saklanabilir (hayalet, sol tık)
   function hedefleriBul() {
-    hedef.sekil = null; hedef.yer = null;
+    hedef.sekil = hedef.uzakta = hedef.yer = null; hedef.bosa = false;
     const v = benimV();
     if (!v || v.takim !== 'saklanan' || !ben || ben.gezinti || oyun.faz === 'turSonu') { Sahne.isaretKoy(null); Sahne.hayaletGoster(null); $('hedefYazi').textContent = ''; return; }
-    const { o, d } = bakisIsini();
-    const uzaklik = p => Math.hypot(p[0] - ben.x, p[1] - ben.y, p[2] - ben.z);
-    // şekil: eşya, süs (tablo, fener, pencere…), kasa
-    const rs = H_.isin(oyun.H, o, d, 18, [], 'secim');
-    if (uzaklik(rs.nokta) <= Motor.YERLES_MESAFE + 3) {
-      if (rs.tip === 'esya') hedef.sekil = { t: rs.ref.t, x: rs.ref.x, y: rs.ref.y, z: rs.ref.z, r: rs.ref.r, yon: rs.ref.yon, n: rs.ref.n };
-      else if (rs.tip === 'sus' && !(rs.ref.tip === 'pencere' && !rs.ref.kapali)) { const t = H_.TUR_NO[H_.SUS_TUR[rs.ref.tip]]; if (t !== undefined) hedef.sekil = { t, x: rs.ref.x, y: rs.ref.tip === 'agacTepe' ? 0 : rs.ref.y, z: rs.ref.z, r: Math.min(1, rs.ref.r), yon: rs.ref.ry || 0 }; }
-      else if (rs.tip === 'mobilya') {
-        const m = rs.ref.m, buyuk = { kasa: 'kasa', toprak: 'tarla', agac: 'agac', metal: 'depo', sandalye: 'sandalye' }[m] || (m === 'tas' && rs.ref.r ? 'kuyu' : null)
-          || ((m === 'tugla' || m === 'cati') && rs.ref.y0 >= H_.CATI - 0.01 ? 'catiKulube' : null) || (m === 'tugla' && rs.ref.y1 > H_.CATI + 1 && rs.ref.y0 < H_.CATI ? 'baca' : null);
-        if (buyuk) { const T = T_[H_.TUR_NO[buyuk]]; hedef.sekil = { t: H_.TUR_NO[buyuk], x: rs.ref.x ?? rs.nokta[0], y: rs.ref.y0 ?? 0, z: rs.ref.z ?? rs.nokta[2], r: Math.min(1.6, T.r) }; }
-      }
-    }
+    const { o, d } = bakisIsini(), r = H_.isin(cevre, o, d, 18, [], 'secim'), s = sekilBul(r), N = r.nokta, uz = Math.hypot(N[0] - ben.x, N[1] - ben.y, N[2] - ben.z);
+    if (s && uz <= Motor.YERLES_MESAFE + (T_[s.t].duvar ? 1 : 3)) hedef.sekil = s; else if (s) hedef.uzakta = s; else hedef.bosa = r.tip === 'mobilya' && uz < Motor.YERLES_MESAFE;
     Sahne.isaretKoy(hedef.sekil);
-    let yazi = '';
-    if (hedef.sekil) yazi = `${T_[hedef.sekil.t].emo} ${T_[hedef.sekil.t].ad} · ${dokun ? '🎯' : 'E'}: şeklini al`;
+    const Y = []; if (hedef.sekil) Y.push(v.tur === s.t ? adi(s.t) : `${dokun ? '✨' : 'E'}: ${adi(s.t)} ol`); else if (s) Y.push(`${adi(s.t)}: biraz yaklaş`);
     if (v.tur < 0 && ben.secili >= 0) {
-      const T = T_[ben.secili];
-      const r = H_.isin(oyun.H, o, d, 18);
-      const n = yuzeyYonu(r, d);
-      let yer = null;
-      if (T.duvar && Math.abs(n[1]) < 0.5 && r.tip !== 'bos') {
-        // duvara as: yüzeye yapıştır, ön yüzü dışarı baksın
-        const x = r.nokta[0] + n[0] * 0.03, z = r.nokta[2] + n[2] * 0.03, y = r.nokta[1] - T.h / 2;
-        const uygun = uzaklik([x, y, z]) <= Motor.YERLES_MESAFE && !H_.carpar(x + n[0] * 0.1, z + n[2] * 0.1, 0.05, y + 0.05, Math.max(0.1, T.h - 0.1), oyun.H.esyalar);
-        yer = { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), yon: Math.atan2(n[0], n[2]), uygun };
-      } else {
-        const p = [r.nokta[0] - d[0] * 0.06, r.nokta[1] - d[1] * 0.06, r.nokta[2] - d[2] * 0.06];
-        const zem = H_.zeminBul(oyun.H, p[0], p[2], p[1] + 0.05);
-        const s = uzaklik([p[0], zem, p[2]]) <= Motor.YERLES_MESAFE ? H_.sigar(oyun.H, ben.secili, p[0], zem, p[2]) : null;
-        yer = s ? { ...s, yon: oyun.yaw + Math.PI, uygun: true } : { x: p[0], y: zem, z: p[2], yon: oyun.yaw + Math.PI, uygun: false };
-      }
-      hedef.yer = yer;
-      Sahne.hayaletGoster(ben.secili, yer.x, yer.y, yer.z, yer.yon, yer.uygun);
-      if (hedef.sekil && yer.uygun) yazi += ` · ${dokun ? '📍' : 'Sol tık'}: buraya saklan`;
-      else if (!hedef.sekil) yazi = yer.uygun ? `${dokun ? '📍' : 'Sol tık'}: ${T.emo} olarak buraya ${T.duvar ? 'asıl' : 'saklan'}` : (T.duvar ? '❌ Bir duvara bak' : '❌ Buraya sığmaz / çok uzak');
+      const t = ben.secili, y = hedef.yer = nisanYeri(t, yerler(false), true, true); Sahne.hayaletGoster(t, y.x, y.y, y.z, y.yon, y.uygun);
+      if (y.uygun) Y.push(`${dokun ? '📍' : 'Sol tık'}: ${adi(t)} olarak ${T_[t].duvar || T_[t].k === 'avize' ? 'buraya asıl' : 'buraya saklan'}`); else if (!s) Y.push('❌ ' + { duvar: `${adi(t)} için bir duvara bak`, tavan: `${adi(t)} için tavanı olan bir yere bak`, uzak: 'Çok uzak: biraz yaklaş', yuksek: 'Çok yüksektesin: biraz alçal', dar: `${adi(t)} buraya sığmıyor` }[y.neden]);
     } else Sahne.hayaletGoster(null);
-    $('hedefYazi').textContent = yazi;
+    const yazi = Y.join(' · '); if ($('hedefYazi').textContent !== yazi) $('hedefYazi').textContent = yazi;
   }
 
   // ---------- Kendi hareketim: herkes uçar ----------
@@ -677,6 +717,7 @@ const Oyun = (() => {
     const v = benimV(); if (!v || !ben) return;
     ben.cd = Math.max(0, ben.cd - dt); ben.iksirCd = Math.max(0, ben.iksirCd - dt);
     ben.kopyaCd = Math.max(0, ben.kopyaCd - dt); ben.alayCd = Math.max(0, ben.alayCd - dt); ben.turKilit = Math.max(0, ben.turKilit - dt);
+    ben.donCd = Math.max(0, ben.donCd - dt); if (ben.sira && ben.donCd <= 0) { const f = ben.sira; ben.sira = null; if (v.takim === 'saklanan' && !v.uyku && oyun.faz !== 'turSonu') f(); }
     ben.aletCd[0] = Math.max(0, ben.aletCd[0] - dt); ben.aletCd[1] = Math.max(0, ben.aletCd[1] - dt); ben.vurulT = Math.max(0, ben.vurulT - dt * 1.6);
     ben.uykuK += ((v.uyku ? 1 : 0) - ben.uykuK) * Math.min(1, dt * 3.5); ben.agK += ((v.agda ? 1 : 0) - ben.agK) * Math.min(1, dt * 7);
     ben.harcanan = Math.max(0, ben.harcanan - dt * 60);   // sunucudan gelen bar yetişene kadar tahmin
@@ -718,7 +759,7 @@ const Oyun = (() => {
       if (L > 0) { const ll = Math.hypot(mx, mz) || 1; nx += mx / ll * hiz * L * dt; nz += mz / ll * hiz * L * dt; }
       if (yuruyen) {
         // duvara, mobilyaya ya da bir eşyaya değiyorsa tırmanır; değmiyorsa sadece zıplar
-        const temas = H_.carpar(ben.x, ben.z, rc + 0.12, ben.y + 0.05, Math.max(0.1, g.h - 0.1), oyun.H.esyalar);
+        const temas = H_.carpar(ben.x, ben.z, rc + 0.12, ben.y + 0.05, Math.max(0.1, g.h - 0.1), cevre.esyalar);
         ben.tirmanis = temas;
         if (temas && dikey !== 0) { ben.vy = 0; ny += dikey * 3.2 * dt; }
         else if (temas && !ben.yerde && (ben.vy || 0) <= 0) { ben.vy = 0; }   // tutunur, düşmez
@@ -727,18 +768,16 @@ const Oyun = (() => {
           ben.vy = (ben.vy || 0) - 14 * dt; ny += ben.vy * dt;
         }
       }
-      else { ben.vy = 0; ny += dikey * dHiz * dt; }
+      else if (ben.dusus && v.tur >= 0 && dikey <= 0) { ben.vy = (ben.vy || 0) - 14 * dt; ny += ben.vy * dt; }      // havada E ile eşya oldu: yere düşer (Boşluk'a basınca yine uçar)
+      else { ben.dusus = false; ben.vy = 0; ny += dikey * dHiz * dt; }
     } else ben.vy = 0;
     if (ben.dal > 0) { ben.dal -= dt; ny -= 17 * dt; }      // halıyla yere çakılıyor
-    // hızlı giderken ince duvarlardan geçmesin: hareketi küçük adımlara böl
-    const adimS = Math.max(1, Math.ceil(Math.hypot(nx - ben.x, nz - ben.z) / Math.min(0.08, Math.max(0.04, rc * 0.8))));
-    let h = null, sx = ben.x, sz = ben.z;
-    for (let i = 1; i <= adimS; i++) {
-      h = H_.hareket(oyun.H, sx + (nx - ben.x) / adimS, sz + (nz - ben.z) / adimS, ben.y, rc, g.h);   // tavan/zemin önceki yüksekliğe göre
-      sx = h.x; sz = h.z;
-    }
+    // eşya olmuş cadı aşçının içine yürüyemez (aşçı ona yaslanınca da kıpırdamaz)
+    if (v.takim === 'saklanan' && v.tur >= 0 && L > 0 && !durgun) { const K = []; oyun.k.forEach(q => { if (q.takim === 'avci') K.push({ x: q.x, y: q.y, z: q.z, r: H_.R_ASCI, h: H_.BOY_ASCI }); }); const q = H_.onundeDur(ben.x, ben.z, nx, nz, ben.y, rc, g.h, K); nx = q.x; nz = q.z; }
+    // duvarlar, mobilyalar, eşyalar; eşya olmuş cadılar ve sahte kopyalar da gerçek eşya gibi durdurur
+    const h = H_.yurut(oyun.H, ben.x, ben.z, nx, nz, ben.y, rc, g.h, cevre.ekler, dt);
     ben.x = h.x; ben.z = h.z;
-    if (ny < h.zemin) { if (yuruyen && ben.vy < -4) { Efekt.dusme(ben.x, h.zemin, ben.z, 0.3); Ses.dus({ x: ben.x, y: h.zemin, z: ben.z }); } ny = h.zemin; ben.vy = 0; }
+    if (ny < h.zemin) { if ((yuruyen || ben.dusus) && ben.vy < -4) { Efekt.dusme(ben.x, h.zemin, ben.z, 0.3); Ses.dus({ x: ben.x, y: h.zemin, z: ben.z }); } ny = h.zemin; ben.vy = 0; }
     if (ny + g.h > h.tavan) ny = Math.max(h.zemin, h.tavan - g.h);
     // bir basamak yukarı çıktıysa
     if (h.zemin > ben.y && h.zemin - ben.y <= 0.31 && ny < h.zemin) ny = h.zemin;
@@ -747,7 +786,7 @@ const Oyun = (() => {
       const K_ = H_.KULUBE;
       ben.x = Math.max(K_.x0 + 0.4, Math.min(K_.x1 - 0.4, ben.x)); ben.z = Math.max(K_.z0 + 0.4, Math.min(K_.z1 - 0.4, ben.z)); ben.y = Math.min(0.85, ben.y);
     }
-    ben.yerde = ben.y - h.zemin < 0.05;
+    ben.yerde = ben.y - h.zemin < 0.05; if (ben.yerde) ben.dusus = false;
     // yön
     if (avci || cadi) { let f = oyun.yaw - ben.yon; f = Math.atan2(Math.sin(f), Math.cos(f)); ben.yon += f * Math.min(1, dt * 12); }
     else if (!ben.kilit) { let f = oyun.yaw + Math.PI - ben.yon; f = Math.atan2(Math.sin(f), Math.cos(f)); ben.yon += f * Math.min(1, dt * 10); }
@@ -780,9 +819,9 @@ const Oyun = (() => {
     else if (!v) y = '';
     else if (v.takim === 'avci') y = 'WASD uç · Boşluk yüksel · Shift alçal · Sol tık (basılı tut): domates fırlat' + (oyun?.ayar.iksir ? ' · Sağ tık / E: gözcü iksiri' : '') + (oyun?.ayar.alet ? ' · 1 ve 2: aletlerin' : '') + ' · Alt: fareyi bırak';
     else if (v.takim === 'izle') y = 'Serbest uçuş: WASD · Boşluk yüksel · Shift alçal';
-    else if (v.tur < 0) y = 'WASD uç · Boşluk / Shift: yüksel / alçal · E: baktığın şeyin şeklini al · G: neye dönüşebilirsin · Sol tık: saklan' + (oyun?.ayar.kopya ? ' · R: sahte kopya' : '') + (oyun?.ayar.ses ? ' · T: ıslık' : '') + (oyun?.ayar.alet ? ' · 1 ve 2: büyülerin' : '');
-    else if (esyaYurur(v)) y = (esyaAsili(v) ? 'Asılısın, kıpırdama! · F: cadı ol, uç' : 'Kıpırdama! · Av başladı: eşyayken yürür, zıplarsın (Boşluk); duvara ya da eşyaya değince Boşluk/Shift ile tırmanırsın · F: cadı ol, uç') + ' · Q: dönmeyi kilitle'
-    else y = 'Kıpırdama! · WASD / Boşluk / Shift: uç · Q: dönmeyi kilitle · F: cadı ol' + (oyun?.ayar.kopya ? ' · R: kopya' : '') + (oyun?.ayar.ses ? ' · T: ıslık' : '');
+    else if (v.tur < 0) y = 'WASD uç · Boşluk / Shift: yüksel / alçal · E ya da sağ tık: baktığın eşya ol' + (ben?.secili >= 0 ? ' · Sol tık: gösterilen yere saklan' : '') + ' · G: neye dönüşebilirsin' + (oyun?.ayar.kopya ? ' · R: sahte kopya' : '') + (oyun?.ayar.ses ? ' · T: ıslık' : '') + (oyun?.ayar.alet ? ' · 1 ve 2: büyülerin' : '');
+    else if (esyaYurur(v)) y = (esyaAsili(v) ? 'Asılısın, kıpırdama! · F: cadı ol, uç' : 'Kıpırdama! · Av başladı: eşyayken yürür, zıplarsın (Boşluk); duvara ya da eşyaya değince Boşluk/Shift ile tırmanırsın · F: cadı ol, uç') + ' · E: baktığın eşya ol' + (oyun?.ayar.kopya ? ' · R: sahte kopya' : '') + ' · Q: dönmeyi kilitle'
+    else y = 'Yerini seç: WASD / Boşluk / Shift ile uç · E: baktığın eşya ol · F: yeniden cadı ol · Q: dönmeyi kilitle' + (oyun?.ayar.kopya ? ' · R: sahte kopya' : '') + (oyun?.ayar.ses ? ' · T: ıslık' : '');
     if (v && v.takim === 'saklanan') y += ' · X: hareketi kilitle (serbest bakış)';
     $('ipucu').textContent = y;
     $('ipucu').classList.toggle('serbest', !kilitli && !dokun);
@@ -820,7 +859,7 @@ const Oyun = (() => {
     if (t === 'saklanan') { const o = Math.max(0, v.can / a.can); $('canDolu').style.width = o * 100 + '%'; ck.classList.toggle('az', v.can <= 1 && a.can > 1); $('canYazi').textContent = '❤️'.repeat(Math.max(0, v.can)) + '🖤'.repeat(Math.max(0, a.can - v.can)); }
     const sk = $('seciliKutu');
     sk.classList.toggle('gizli', t !== 'saklanan');
-    if (t === 'saklanan' && ben) sk.innerHTML = ben.secili >= 0 ? `Seçili şekil: <b>${T_[ben.secili].emo} ${T_[ben.secili].ad}</b>` : `Şekil yok: bir şeye bak, <b>${dokun ? '🎯' : 'E'}</b>`;
+    if (t === 'saklanan' && ben) { const e = dokun ? '✨' : 'E', y = v.tur >= 0 ? `<b>${dokun ? '🧹' : 'F'}</b>: yeniden cadı ol` : ben.secili >= 0 ? `<b>${dokun ? '📍' : 'Sol tık'}</b>: ${adi(ben.secili)} olarak saklan` : `Bir eşyaya bak, <b>${e}</b>: o eşya ol`; if (sk.innerHTML !== y) sk.innerHTML = y; }
     // yetenek yuvaları: simge, tuş, dolan halka
     const Y = []; if (ben && t !== 'izle') {
       const av = oyun.faz === 'ara', S = secim[t] || [];
@@ -857,16 +896,16 @@ const Oyun = (() => {
     // telefon düğmeleri
     if (dokun) {
       const esya = t === 'saklanan' && v.tur >= 0, cadi = t === 'saklanan' && v.tur < 0;
-      const goster = { btnAna: t === 'avci' || cadi, btnIki: (t === 'avci' && (a.iksir || oyun.faz === 'saklan')) || cadi, btnYukari: !(esyaYurur(v) && esyaAsili(v)), btnAsagi: !(esyaYurur(v) && esyaAsili(v)), btnCadi: esya, btnKopya: t === 'saklanan' && a.kopya, btnAlay: t === 'saklanan' && a.ses, btnKilit: esya, btnMenu: t === 'saklanan', btnGezinti: t === 'saklanan', btnAlet1: a.alet && t !== 'izle', btnAlet2: a.alet && t !== 'izle' };
-      Object.entries(goster).forEach(([id, g]) => $(id).classList.toggle('gizli', !g));
-      $('btnAna').textContent = t === 'avci' ? '🍅' : '📍'; $('btnIki').textContent = t === 'avci' ? (oyun.faz === 'saklan' ? '🔑' : '🔮') : '🎯';
-      $('btnIki').classList.toggle('bekle', t === 'avci' && ben?.iksirCd > 0);
+      const goster = { btnAna: t === 'avci' || (cadi && ben?.secili >= 0), btnIki: (t === 'avci' && (a.iksir || oyun.faz === 'saklan')) || t === 'saklanan', btnYukari: !(esyaYurur(v) && esyaAsili(v)), btnAsagi: !(esyaYurur(v) && esyaAsili(v)), btnCadi: esya, btnKopya: t === 'saklanan' && a.kopya, btnAlay: t === 'saklanan' && a.ses, btnKilit: esya, btnMenu: t === 'saklanan', btnGezinti: t === 'saklanan', btnAlet1: a.alet && t !== 'izle', btnAlet2: a.alet && t !== 'izle' };
+      Object.entries(goster).forEach(([id, g]) => $(id).classList.toggle('gizli', !g)); $('dugmeler').dataset.rol = esya ? 'esya' : cadi ? 'cadi' : t;
+      $('btnAna').textContent = t === 'avci' ? '🍅' : '📍'; $('btnIki').textContent = t === 'avci' ? (oyun.faz === 'saklan' ? '🔑' : '🔮') : '✨';
+      $('btnIki').classList.toggle('bekle', t === 'avci' && ben?.iksirCd > 0); $('btnIki').classList.toggle('parla', t === 'saklanan' && !!hedef.sekil && hedef.sekil.t !== v.tur);
       $('btnKopya').classList.toggle('bekle', !!ben && ben.kopyaCd > 0);
       $('btnAlay').classList.toggle('bekle', !!ben && (ben.alayCd > 0 || oyun.faz !== 'ara'));
       $('btnKilit').textContent = ben?.kilit ? '🔒' : '🔓';
       if (a.alet && secim[t] && ben) ['btnAlet1', 'btnAlet2'].forEach((id, i) => { $(id).textContent = AL[secim[t][i]][0]; $(id).classList.toggle('bekle', ben.aletCd[i] > 0 || oyun.faz !== 'ara'); });
     }
-    const ip = `${t}|${v.tur}|${oyun.faz}|${!!ben?.gezinti}|${document.pointerLockElement === kanvas}`;
+    const ip = `${t}|${v.tur}|${ben?.secili >= 0}|${oyun.faz}|${!!ben?.gezinti}|${document.pointerLockElement === kanvas}`;
     if (ip !== sonIpucu) { sonIpucu = ip; ipucuCiz(); }
   }
 
@@ -928,7 +967,7 @@ const Oyun = (() => {
   function kare(dt) {
     let d = null; kam.dt = dt;
     if (hazirMi && oyun && oyun.H && !oyun.bitti) {
-      const bn = benimNo(), benV = benimV(); benAdim(dt); kameraGuncelle();
+      const bn = benimNo(), benV = benimV(); cevreKur(); benAdim(dt); kameraGuncelle();
       const benAvci = benV?.takim === 'avci';
       oyun.k.forEach((v, no) => {
         const benim = no === bn;

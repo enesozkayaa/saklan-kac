@@ -101,7 +101,14 @@ const Sahne = (() => {
   function nesneEkle(t, o = {}) { tip(t); const n = { no: ++nNo, t, v: 0, M: new Float32Array(16), x: 0, y: 0, z: 0, R: 1, kat: 'd', gor: true, golge: o.golge !== false }; NES.push(n); return n; }
   function nesneMat(n, m, ol = 1) { m.toArray(n.M); const b = TB[n.t]; _v.copy(b.c).applyMatrix4(m); n.x = _v.x; n.y = _v.y; n.z = _v.z; n.R = b.R * ol; n.kat = katAd(n.x, n.y, n.z); n.v++; return n; }
   function nesneKoy(n, x, y, z, q = 0, ol = 1) { if (typeof q === 'number') _q.setFromAxisAngle(Y1, q); else if (q.isQuaternion) _q.copy(q); else _q.set(q[0], q[1], q[2], q[3]); return nesneMat(n, _m.compose(_p.set(x, y, z), _q, _s.setScalar(ol)), ol); }
-  function nesneSil(n) { const i = NES.indexOf(n); if (i >= 0) { NES[i] = NES[NES.length - 1]; NES.pop(); } }
+  function nesneSil(n) { zincirSil(n); const i = NES.indexOf(n); if (i >= 0) { NES[i] = NES[NES.length - 1]; NES.pop(); } }
+  // Avize olmuş cadı ve avize kopyası da gerçekleri gibi tavandan zincirle sarkar
+  function zincirSil(n) { if (!n.zin) return; scene.remove(n.zin); n.zin.traverse(m => m.geometry?.dispose()); n.zin = null; }
+  function zincirle(n, x, y, z) {
+    if (H.TURLER[n.t].k !== 'avize') return; const alt = y + H.TURLER[n.t].h, ust = H.tavanBul(x, z, alt), L = ust - alt; if (L < 0.06 || ust > H.SINIR.y1 - 0.1) { if (n.zin) n.zin.visible = false; return; }
+    if (!n.zin || abs(L / n.zinL - 1) > 0.10) { zincirSil(n); const t = new Alet.Torba(), g = new T.Group(); Dekor.zincir(new Alet.Kalem(t), 0, -L, 0, 0); t.bitir(g, Alet.M); g.name = 'zincir'; scene.add(g); n.zin = g; n.zinL = L; }
+    n.zin.visible = n.gor !== false; n.zin.scale.y = L / n.zinL; n.zin.position.set(x, ust, z);
+  }
   function agYaz(b, alan, P, L, golge) {
     let d = b.D[alan]; const n = L.length; if (!n) { if (d && d.n) { d.n = 0; for (const m of d.M) m.visible = false; } return; }
     if (!d || d.kap < n) {
@@ -196,7 +203,7 @@ const Sahne = (() => {
     K.x = s.x; K.y = s.y; K.z = s.z; K.yon = s.yon; const uz = hypot(s.x - kamera.position.x, s.y - kamera.position.y, s.z - kamera.position.z), gor = s.gor !== false;
     if (K.n) {      // eşya kılığında: yürürken seker, durunca kıpırdamaz
       const b = TB[K.n.t], h = kis((s.hiz || 0) / 3, 0, 1); K.sek = yak(K.sek, h, 14, dt); K.faz += dt * (6 + 5 * h); let y = s.y, rz = 0, rx = 0; if (K.sek > 0.02) { y += abs(sin(K.faz)) * 0.07 * min(1.4, b.en) * K.sek; rz = sin(K.faz) * 0.10 * K.sek; rx = 0.05 * K.sek; }
-      if (s.vurul) K.titre = 0.35; if (K.titre > 0) { K.titre -= dt; rz += sin(sn * 60) * 0.10 * K.titre; } _q.setFromAxisAngle(Y1, s.yon); if (rz || rx) _q.multiply(_q2.setFromEuler(_e.set(rx, 0, rz))); K.n.gor = gor; nesneMat(K.n, _m.compose(_p.set(s.x, y, s.z), _q, _s.setScalar(1)));
+      if (s.vurul) K.titre = 0.35; if (K.titre > 0) { K.titre -= dt; rz += sin(sn * 60) * 0.10 * K.titre; } _q.setFromAxisAngle(Y1, s.yon); if (rz || rx) _q.multiply(_q2.setFromEuler(_e.set(rx, 0, rz))); K.n.gor = gor; nesneMat(K.n, _m.compose(_p.set(s.x, y, s.z), _q, _s.setScalar(1))); zincirle(K.n, s.x, s.y, s.z);
     } else if (K.k) {
       const g = K.k.g, gg = gor && (KG[katAd(s.x, s.y + 0.5, s.z)] || uz < 3); g.visible = gg; g.position.set(s.x, s.y, s.z); g.rotation.y = s.yon; if (varI()) { D0.hiz = s.hiz; D0.dikey = s.dikey; D0.donus = s.donus; D0.bakis = s.bakis || 0; D0.at = !!s.at; D0.atAlt = !!s.atAlt; D0.vurul = !!s.vurul; D0.islik = !!s.islik; D0.buyu = !!s.buyu; D0.sersem = !!(s.sersem || s.uyku); D0.sevinc = !!s.sevinc; D0.uzak = uz; if (gg && s.saydam !== K.say) { K.say = s.saydam; Insan.saydam(K.k, s.saydam ?? 1); } Insan.guncelle(K.k, dt, D0); }
       if (gg && uz < 40) { const s_ = sin(s.yon), c_ = cos(s.yon); if (K.hal === 'cadi') { if ((s.hiz || 0) > 1.2 && random() < dt * 26) Efekt.pirilti(s.x - s_ * 0.62, s.y + 0.52, s.z - c_ * 0.62, K.renk, 1, 0.06, 0.8, 0.3); } else if (random() < dt * ((s.hiz || 0) > 0.6 ? 12 : 2.5)) Efekt.pirilti(s.x + rn(0.4), s.y + 0.06, s.z + rn(0.4), random() < 0.5 ? 0xffd36a : K.renk, 1, 0.05, 0.7, 0.25); }
@@ -370,7 +377,7 @@ const Sahne = (() => {
   return {
     sureler, hazirla, ciz, scene, get kamera() { return kamera; }, get hazir() { return hazirMi; }, get kip() { return kip; }, get saat() { return SAAT; }, get gece() { return GECE; }, get yagmur() { return YAG; }, get kamKat() { return kamKat; }, get olcu() { return { nesne: NES.length, parca: PRC.length, oynayan: OYN.size, kisi: KIS.size }; },
     RENKLER, RENK_AD, hex, elle, fov(v) { fovH = v; }, sars, kipAyarla, kadro, saatAyarla, saatIste, saatHazirla, saatOran,
-    esyalarKur, esyalarTemizle, esyaPoz, esyaAnlik, esyaGit, nesneEkle, nesneKoy, nesneSil, isaretKoy, hayaletGoster, susVur, susDuzelt, kir,
+    esyalarKur, esyalarTemizle, esyaPoz, esyaAnlik, esyaGit, nesneEkle, nesneKoy, nesneSil, zincirle, isaretKoy, hayaletGoster, susVur, susDuzelt, kir,
     kisiYap, kisiHal, kisiCiz, kisiSil, elYeri, cadiDus, mermiAt, mermiSil, mermiBitir, domatesVur, iksirAt, iksirPatla, cakilma, halka, tuzakKoy, tuzakSil, agKoy, etiketYap, etiketKoy, etiketSil, yaziGoster, ekrana, kapiAc, _ic: { TB, NES, SUSN, PRC, MR, CEKIM, KIS, get BOL() { return BOL; }, KG, gorunurluk, nesneCiz },
   };
 })();

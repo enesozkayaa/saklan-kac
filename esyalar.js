@@ -72,7 +72,7 @@ const Harita = (() => {
     { k: 'supurge', ad: 'Süpürge', emo: '🧹', r: 0.15, h: 1.5 },
     // büyük şekiller
     { k: 'kuyu', ad: 'Kuyu', emo: '⛲', r: 1.1, h: 2.6, rc: 1.0 },
-    { k: 'tarla', ad: 'Sebze tarhı', emo: '🌱', r: 1.6, h: 0.5, rc: 0.9 },
+    { k: 'tarla', ad: 'Sebze tarhı', emo: '🌱', r: 1.6, h: 0.5, rc: 0.9, kr: 1.25 },
     { k: 'agac', ad: 'Elma ağacı', emo: '🌳', r: 1.5, h: 5.6, rc: 0.45 },
     { k: 'kanepe', ad: 'Kanepe', emo: '🛋️', r: 0.85, h: 0.9, sert: true },
     { k: 'piyano', ad: 'Piyano', emo: '🎹', r: 0.8, h: 1.3, sert: true },
@@ -186,8 +186,12 @@ const Harita = (() => {
     const tavanlar = [...raflar.map(ry => yb + ry), yb + h - kal];
     seviyeler.forEach((sy, i) => L.y(kal, L.W - kal, arka ? kal : 0, L.D, sy, tavanlar[i] - sy, set, yog));
     if (ust) L.y(0, L.W, 0, L.D, yb + h, 2, ustSet, 1, 3);
-    if (kapak >= 1) L.k(-0.06, 0, yb + 0.12, yb + h - 0.08, L.D, L.D + (kapak === 2 ? L.W / 2 : L.W), m + 'Kapak');
-    if (kapak === 2) L.k(L.W, L.W + 0.06, yb + 0.12, yb + h - 0.08, L.D, L.D + L.W / 2, m + 'Kapak');
+    // açık duran kapaklar: 1 tek kanat, 2 çift kanat, 'duz' iki yana sonuna kadar açık (önü dar yerde), 'ic' köşedeki dolap (kanatlar yan yüzün önünde)
+    const kb = L.W / 2, ky0 = yb + 0.12, ky1 = yb + h - 0.08, kn = m + 'Kapak';
+    if (kapak === 1 || kapak === 2) L.k(-0.06, 0, ky0, ky1, L.D, L.D + (kapak === 2 ? kb : L.W), kn);
+    if (kapak === 2) L.k(L.W, L.W + 0.06, ky0, ky1, L.D, L.D + kb, kn);
+    if (kapak === 'duz') { L.k(-kb, 0, ky0, ky1, L.D, L.D + 0.06, kn); L.k(L.W, L.W + kb, ky0, ky1, L.D, L.D + 0.06, kn); }
+    if (kapak === 'ic') { L.k(0, 0.06, ky0, ky1, L.D, L.D + kb, kn); L.k(L.W - 0.06, L.W, ky0, ky1, L.D, L.D + kb, kn); }
     return L;
   }
   // Tezgah: parçalar = [[başlangıç, bitiş, tür]] tür: 'dolu' | 'dolap' | 'cekmece' | 'lavabo'
@@ -304,7 +308,7 @@ const Harita = (() => {
   tezgah({ x0: -24, x1: -22.8, z0: -14.5, z1: 4, on: 'x+', parcalar: [[0, 1.6, 'dolu'], [1.6, 3.6, 'dolap'], [3.6, 5.1, 'cekmece'], [5.1, 7.3, 'lavabo'], [7.3, 8.8, 'cekmece'], [8.8, 11, 'dolap'], [11, 12.5, 'cekmece'], [12.5, 14.4, 'dolu'], [14.4, 16.6, 'dolap'], [16.6, 18.5, 'cekmece']], set: 'mutfak', yog: 0.8 });
   duvarRafi(-24, -23.5, -13, 3, 1.9, 0.75, 'mutfak', 1.2);
   duvarRafi(-24, -23.5, -13, 3, 2.7, 0.75, 'baharat', 2);
-  rafDolap({ x0: -24, x1: -22.8, z0: 6.6, z1: 9.4, h: 2.6, raflar: [1.0, 1.8], on: 'x+', m: 'kirmizi', set: 'bos', kapak: 1 });
+  rafDolap({ x0: -24, x1: -22.8, z0: 6.6, z1: 9.4, h: 2.6, raflar: [1.0, 1.8], on: 'x+', m: 'kirmizi', set: 'bos', kapak: 'duz' });   // önü merdiven: kapaklar iki yana yaslı
   kutu(-24, -20.4, 0, 1.2, 14.2, 18, 'odun');
   rafDolap({ x0: -17.2, x1: -16.3, z0: -10, z1: -3, h: 2.7, raflar: [0.65, 1.3, 1.95], on: 'x+', arka: false, set: 'kitap', yog: 2.5 });
   // --- Sağ duvar (x = 24) ---
@@ -315,7 +319,7 @@ const Harita = (() => {
   rafDolap({ x0: 13.6, x1: 19, z0: 16.9, z1: 18, h: 2.6, raflar: [0.85, 1.7], on: 'z-', set: 'tabakDolabi', yog: 2 });
   kutu(8, 10.6, 0, 1.1, 15.4, 18, 'kasa'); kutu(8.3, 10.3, 1.1, 2.1, 16.2, 18, 'kasa'); kutu(10.6, 12, 0, 0.8, 16.6, 18, 'kasa');
   duvarRafi(-12, -5, 17.5, 18, 2.2, 0.8, 'somine', 1.5);
-  rafDolap({ x0: 20.6, x1: 24, z0: 16.9, z1: 18, h: 2.0, raflar: [1.0], on: 'z-', m: 'yesil', set: 'tabakDolabi', yog: 2, kapak: 1 });
+  rafDolap({ x0: 20.45, x1: 23.85, z0: 16.9, z1: 18, h: 2.0, raflar: [1.0], on: 'z-', m: 'yesil', set: 'tabakDolabi', yog: 2, kapak: 'ic' });      // duvardan 15 cm açık: kapağı duvarın çıtasına değmesin
   // --- Orta ---
   D.push({ x: 0, z: -5, r: 2.2, y0: 0, y1: 1.3, m: 'kazan' });
   masa(-13, -5, 3, 5.6, 0.85, 'ahsap', 'sofra', 1.2);
@@ -340,7 +344,9 @@ const Harita = (() => {
   rafDolap({ x0: -1, x1: 6, z0: 3, z1: 4, on: 'z-', yb: BODRUM, h: 3.6, raflar: [0.6, 1.2, 1.8, 2.4, 3.0], m: 'koyu', set: 'sarap', yog: 1.2 });
   rafDolap({ x0: -8, x1: -3, z0: -16, z1: -15, on: 'z+', yb: BODRUM, h: 3, raflar: [0.8, 1.6, 2.4], m: 'ahsap', set: 'bodrum', yog: 2.5 });
   masa(-4, 0, -7, -4.8, 0.9, 'koyu', 'bodrumMasa', 1.5, BODRUM);
-  for (let x = -14; x < 8; x += 4) mob('kiris', { x0: x, x1: x + 0.3, y0: -0.75, y1: -0.4, z0: BOD.z0, z1: BOD.z1 }, () => kutu(x, x + 0.3, -0.75, -0.4, BOD.z0, BOD.z1, 'koyu'));   // tavan kirişleri
+  // tavan kirişleri: merdiven boşluğuna denk gelen kiriş boşlukta kesilir, ucu enine bir kirişe ve merdivenin taşına oturur
+  const kiris = (x0, x1, z0, z1) => mob('kiris', { x0, x1, y0: -0.75, y1: -0.4, z0, z1 }, () => kutu(x0, x1, -0.75, -0.4, z0, z1, 'koyu'));
+  for (let x = -14; x < 8; x += 4) if (x < BOD_DELIK[1] && x + 0.3 > BOD_DELIK[0]) { kiris(x, x + 0.3, BOD.z0, BOD_DELIK[2] - 0.3); kiris(x, x + 0.3, BOD_DELIK[3], BOD.z1); kiris(x - 3.7, x + 4, BOD_DELIK[2] - 0.3, BOD_DELIK[2]); } else kiris(x, x + 0.3, BOD.z0, BOD.z1);
   S.push({ tip: 'bodrumIsik', x: -4, y: -1.3, z: -6 });
 
   // ===================== ÜST KAT =====================
@@ -535,7 +541,7 @@ const Harita = (() => {
   ];
 
   // Asılı süsler de katı (tablo, pencere gibi düz duvar süsleri hariç)
-  const SH_KATI = SH.filter(s => ['avize', 'fener', 'asiliTencere', 'direkFener'].includes(s.tip));
+  const SH_KATI = SH.filter(s => ['avize', 'fener', 'asiliTencere', 'direkFener', 'supurge'].includes(s.tip));
 
   // Avcıların başladığı yer (bahçe kapısı)
   const KAPI = { x: 0, z: 39.4 };
@@ -650,7 +656,7 @@ const Harita = (() => {
   }
   function zeminBul(H, x, z, y, r = 0.05) { return zeminHesap(H ? H.esyalar : null, x, z, y, r); }
   // Eşya olarak (x, y, z)'ye sığar mı? Sığarsa düzeltilmiş yeri verir
-  function sigar(H, t, x, y, z) {
+  function sigar(H, t, x, y, z, tekrar = 2) {
     const T = TURLER[t]; if (!T) return null;
     const zem = zeminBul(H, x, z, y + 0.05);
     if (Math.abs(zem - y) > 0.35) return null;
@@ -660,7 +666,9 @@ const Harita = (() => {
     const son = hareket(H, p.x, p.z, zem, T.r, T.h);
     if (son.tavan - zem < T.h - 0.02) return null;
     if (carpar(son.x, son.z, T.r * 0.9, zem + 0.02, T.h - 0.04, H.esyalar)) return null;
-    return { x: +son.x.toFixed(2), y: +zeminBul(H, son.x, son.z, zem + 0.05).toFixed(3), z: +son.z.toFixed(2) };
+    const alt = zeminBul(H, son.x, son.z, zem + 0.05);
+    if (alt < zem - 0.02) return tekrar ? sigar(H, t, son.x, alt, son.z, tekrar - 1) : null;      // kenardan aşağı kaydı: indiği yere de sığmalı
+    return { x: +son.x.toFixed(2), y: +alt.toFixed(3), z: +son.z.toFixed(2) };
   }
   // Vurulan eşya yerinden fırlar: yolunu hesapla (herkes aynı yolu izler)
   function firlat(H, e, dx, dz, rnd = Math.random) {
@@ -770,6 +778,111 @@ const Harita = (() => {
   }
   // Hareket ederken çarpışma yarıçapı (duvar eşyaları ince)
   function carpR(tur, avci) { const g = govde(tur, avci); return tur >= 0 && TURLER[tur] && TURLER[tur].rc ? TURLER[tur].rc : g.r; }
+  // ================= Kılıklar: eşya olmuş cadılar ve sahte kopyalar =================
+  // Herkes için gerçek eşya gibi katıdırlar. (Tablo, pencere gibi duvar süslerinin gerçeği de kimseye çarpmaz.)
+  function kilik(t, x, y, z, id) {
+    const T = TURLER[t]; if (!T || T.duvar) return null;
+    return { id, t, x, y, z, r: T.kr ?? T.rc ?? (T.k === 'avize' ? T.r * 0.8 : T.r), h: T.h, kilik: true };
+  }
+  // Gövde bu kılığın yanından içine girmiş mi? (üstünde ya da altında durmak sayılmaz)
+  const icinde = (e, x, z, y, r, boy) => Math.hypot(x - e.x, z - e.z) < e.r + r - 0.02 && e.y + e.h > y + Math.min(0.3, e.h * 0.6) && e.y < y + boy - 0.05;
+  // Bir gövdeyi (x, z)'den (nx, nz)'ye yürütür; hızlıyken ince duvardan geçmesin diye küçük adımlarla.
+  // ekler: kılıklar. Gerçek eşya gibi durdururlar; ama biri gövdenin dibinde (içinde) belirdiyse sıkıştırmaz:
+  // daha derine sokmaz ve yavaşça dışarı kaydırır.
+  function yurut(H, x, z, nx, nz, y, r, boy, ekler = [], dt = 0.016) {
+    const sert = [], yumusak = []; for (const e of ekler) (icinde(e, x, z, y, r, boy) ? yumusak : sert).push(e);
+    const HK = sert.length ? { esyalar: H.esyalar.concat(sert) } : H;
+    const n = Math.max(1, Math.ceil(Math.hypot(nx - x, nz - z) / Math.min(0.08, Math.max(0.04, r * 0.8)))), ax = (nx - x) / n, az = (nz - z) / n;
+    let h = null;
+    for (let i = 0; i < n; i++) {
+      let hx = x + ax, hz = z + az;
+      for (const e of yumusak) {
+        const R = e.r + r; let dx = hx - e.x, dz = hz - e.z, d = Math.hypot(dx, dz); if (d >= R) continue;
+        const hedef = Math.min(R, Math.max(d, Math.hypot(x - e.x, z - e.z)) + 2.6 * dt / n);
+        if (d < 1e-3) { dx = 1; dz = 0; d = 1; }
+        hx = e.x + dx / d * hedef; hz = e.z + dz / d * hedef;
+      }
+      h = hareket(HK, hx, hz, y, r, boy); x = h.x; z = h.z;
+    }
+    return h;
+  }
+  // Kendi hareketiyle bir insanın içine yürüyemez; ama insan ona yaslandı diye itilmez. Düzeltilmiş (x, z)
+  function onundeDur(x0, z0, x, z, y, r, boy, kisiler) {
+    for (const k of kisiler) {
+      if (k.y + k.h < y + 0.05 || k.y > y + boy - 0.05) continue;
+      const R = k.r + r, d0 = Math.hypot(x0 - k.x, z0 - k.z), dx = x - k.x, dz = z - k.z, d = Math.hypot(dx, dz);
+      if (d < R && d < d0 && d > 1e-3) { const u = Math.min(R, d0) / d; x = k.x + dx * u; z = k.z + dz * u; }
+    }
+    return { x, z };
+  }
+
+  // ---------- Bir şekil nereye konur? ----------
+  // H: { esyalar (kılıklar da eklenmiş olabilir), asili: duvardaki kılıklar [{ t, x, y, z, yon }], insan: üstüne konmayacak oyuncular [{ x, y, z, r, h }] }
+  // Dönüş: { x, y, z, yon } ya da { neden: 'dar' | 'yuksek' | 'duvar' | 'tavan' }
+  const acik = (x0, y0, z0, x1, y1, z1) => { const a = x1 - x0, b = y1 - y0, c = z1 - z0, L = Math.hypot(a, b, c); return L < 0.05 || isin(null, [x0, y0, z0], [a / L, b / L, c / L], L).tip === 'bos'; };
+  const insansiz = (H, q, r, h) => !(H.insan || []).some(k => Math.hypot(k.x - q.x, k.z - q.z) < k.r + r && q.y < k.y + k.h && q.y + h > k.y);
+  const yelpaze = (i, n) => (i & 1 ? 1 : -1) * ((i + 1) >> 1) * 2 * Math.PI / n;      // önce bakılan yön, sonra iki yana açılarak
+  // Zemine: (x, y, z) çevresinde sığdığı en yakın yer. bas..son: aranan halkalar
+  function zeminYeri(H, t, x, y, z, { yon = 0, bas = 0, son = Math.max(2.6, TURLER[t].r + 2.4), boy = 1, inis = 8 } = {}) {
+    const T = TURLER[t], goz = y + Math.min(0.5, boy * 0.5); let yuksek = true;
+    for (let u = bas; u < son + 0.01; u += 0.4) {
+      const n = u < 0.05 ? 1 : 14;
+      for (let i = 0; i < n; i++) {
+        const a = yon + yelpaze(i, n), px = x + Math.sin(a) * u, pz = z + Math.cos(a) * u;
+        if (!acik(x, goz, z, px, goz, pz)) continue;
+        const zem = zeminBul(H, px, pz, y + 0.3); if (Math.hypot(u, y - zem) > inis) continue; yuksek = false;
+        const s = sigar(H, t, px, zem, pz), g = Math.min(0.4, T.h * 0.5); if (s && insansiz(H, s, T.r, T.h) && acik(px, zem + g, pz, s.x, s.y + g, s.z)) return { ...s, yon: yon + Math.PI };
+      }
+    }
+    return { neden: yuksek ? 'yuksek' : 'dar' };
+  }
+  // Duvara: arkası düz, önü boş, başka duvar süsüyle üst üste değil. (x, z) yüzeyden 3 cm önde, y alt kenar, (nx, nz) duvardan dışarı
+  const DUVARDA = SH.filter(s => s.ry !== undefined || s.tip === 'kasik').map(s => ({ x: s.x, y: s.y, z: s.z, r: s.tip === 'fener' ? 0.2 : s.r, h: s.h, yon: s.ry || 0 }));
+  function duvaraSigar(H, t, x, y, z, nx, nz) {
+    const T = TURLER[t], ux = nz, uz = -nx, g = T.r * 0.9;
+    for (const [a, b] of [[0, 0.5], [-g, 0.06], [g, 0.06], [-g, 0.94], [g, 0.94]]) { const r = isin(H, [x + ux * a + nx * 0.35, y + T.h * b, z + uz * a + nz * 0.35], [-nx, 0, -nz], 0.5); if (r.tip !== 'mobilya' || Math.abs(r.t - 0.38) > 0.05) return false; }
+    for (const s of DUVARDA.concat((H.asili || []).map(e => ({ ...e, r: TURLER[e.t].r, h: TURLER[e.t].h })))) {
+      if (Math.sin(s.yon) * nx + Math.cos(s.yon) * nz < 0.9 || Math.abs((s.x - x) * nx + (s.z - z) * nz) > 0.4) continue;
+      if (Math.abs((s.x - x) * ux + (s.z - z) * uz) < (s.r + T.r) * 0.95 && y < s.y + s.h && y + T.h > s.y) return false;
+    }
+    return !carpar(x + nx * 0.14, z + nz * 0.14, 0.08, y + 0.05, T.h - 0.1, H.esyalar);
+  }
+  // Duvardaki bir noktanın yakınında (en çok yarım metre kaydırarak) asılabileceği yer. y: istenen alt kenar
+  const KAYDIR = [0, 0.25, -0.25, 0.5, -0.5];
+  function duvarNokta(H, t, x, y, z, nx, nz) {
+    for (const b of KAYDIR) for (const a of KAYDIR) { const px = x + nz * a, pz = z - nx * a; if (duvaraSigar(H, t, px, y + b, pz, nx, nz)) return { x: +px.toFixed(2), y: +(y + b).toFixed(2), z: +pz.toFixed(2), yon: Math.atan2(nx, nz) }; }
+    return null;
+  }
+  // kaynak: bakılan gerçek tablo / pencere { x, y, z, yon, r }: önce onun yanına asılır, olmazsa en yakın duvara
+  function duvarYeri(H, t, x, y, z, { yon = 0, boy = 1, menzil = 8, kaynak = null } = {}) {
+    const T = TURLER[t], uzak = q => Math.hypot(q.x - x, q.y - y, q.z - z), goz = y + Math.min(0.9, boy * 0.8);
+    if (kaynak && uzak(kaynak) < menzil + 1) {
+      const nx = Math.round(Math.sin(kaynak.yon)), nz = Math.round(Math.cos(kaynak.yon)), r = isin(null, [kaynak.x + nx * 0.6, kaynak.y + 0.4, kaynak.z + nz * 0.6], [-nx, 0, -nz], 1.2);
+      if (r.tip === 'mobilya') for (let i = 0; i < 6; i++) for (const s of [1, -1]) { const a = s * (kaynak.r + T.r + 0.15 + i * 0.45), q = duvarNokta(H, t, r.nokta[0] + nx * 0.03 + nz * a, kaynak.y, r.nokta[2] + nz * 0.03 - nx * a, nx, nz); if (q && uzak(q) <= menzil) return q; }
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = yon + yelpaze(i, 16), d = [Math.sin(a), 0, Math.cos(a)], r = isin(null, [x, goz, z], d, menzil); if (r.tip !== 'mobilya') continue;
+      const [nx, ny, nz] = yuzeyYonu(r, d); if (Math.abs(ny) > 0.5 || Math.max(Math.abs(nx), Math.abs(nz)) < 0.999) continue;
+      const px = r.nokta[0] + nx * 0.03, pz = r.nokta[2] + nz * 0.03, zem = zeminBul(H, px + nx * 0.4, pz + nz * 0.4, y + 0.3);
+      for (const b of [1.5, 1.0, 2.1]) { const q = duvarNokta(H, t, px, zem + b, pz, nx, nz); if (q && uzak(q) <= menzil) return q; }
+    }
+    return { neden: 'duvar' };
+  }
+  // Tavandan sarkan şekil (avize): zinciriyle gerçekleri gibi asılır
+  const tavanBul = (x, z, y) => { let t = SINIR.y1; for (const k of K) if (k.y0 >= y && k.y0 < t && x > k.x0 && x < k.x1 && z > k.z0 && z < k.z1) t = k.y0; return t; };
+  function tavanYeri(H, t, x, y, z, { yon = 0, son = 3.2, boy = 1 } = {}) {
+    const T = TURLER[t], goz = y + boy * 0.5;
+    for (let u = 0; u < son; u += 0.4) for (let i = 0, n = u < 0.05 ? 1 : 14; i < n; i++) {
+      const a = yon + yelpaze(i, n), px = x + Math.sin(a) * u, pz = z + Math.cos(a) * u; if (!acik(x, goz, z, px, goz, pz)) continue;
+      const tv = tavanBul(px, pz, goz), zem = zeminBul(H, px, pz, y + 0.3); if (tv > SINIR.y1 - 0.1 || tv - zem < 2.6) continue;
+      const yy = tv - T.h - (tv - zem > 4.5 ? 1.9 : 0.35); if (carpar(px, pz, T.r * 0.85, yy, T.h, H.esyalar) || !acik(px, goz, pz, px, yy, pz)) continue;
+      const q = { x: +px.toFixed(2), y: +yy.toFixed(2), z: +pz.toFixed(2), yon: yon + Math.PI }; if (insansiz(H, q, T.r * 0.85, T.h)) return q;
+    }
+    return { neden: 'tavan' };
+  }
+  // Hangi şekil nereye: duvar süsü duvara, avize tavana, ötekiler zemine
+  function kilikYeri(H, t, x, y, z, o) { const T = TURLER[t]; return T.duvar ? duvarYeri(H, t, x, y, z, o) : T.k === 'avize' ? tavanYeri(H, t, x, y, z, o) : zeminYeri(H, t, x, y, z, o); }
+
   // Bulunulan yerin adı
   function bolge(x, y, z) {
     const icerde = x > EV.x0 && x < EV.x1 && z > EV.z0 && z < EV.z1;
@@ -780,7 +893,7 @@ const Harita = (() => {
     return x < -6 ? '🛏️ Yatak odası' : x > 6 ? '⚗️ Simya odası' : '🪜 Üst kat';
   }
 
-  return { GEN, DER, TAVAN, KAT1, KAT1_ALT, CATI, CATI_ALT, BODRUM, SINIR, EV, TURLER, TUR_NO, KUTULAR: K, DAIRELER: D, MOB, DIREK, ASKI, ASKILIK, GOLET, MEZAR, MESE, BOD, BOD_DELIK, UST_DELIK, CATI_DELIK, YUZEYLER: Y, SUSLER: S, SUS_HEDEF: SH, KAPI, KULUBE, SUS_TUR, BOY_CADI, R_CADI, BOY_ASCI, R_ASCI, rastgele, uret, hareket, zeminBul, sigar, carpar, isin, govde, carpR, firlat, yuzeyYonu, bolge };
+  return { GEN, DER, TAVAN, KAT1, KAT1_ALT, CATI, CATI_ALT, BODRUM, SINIR, EV, TURLER, TUR_NO, KUTULAR: K, DAIRELER: D, MOB, DIREK, ASKI, ASKILIK, GOLET, MEZAR, MESE, BOD, BOD_DELIK, UST_DELIK, CATI_DELIK, YUZEYLER: Y, SUSLER: S, SUS_HEDEF: SH, KAPI, KULUBE, SUS_TUR, BOY_CADI, R_CADI, BOY_ASCI, R_ASCI, rastgele, uret, hareket, zeminBul, sigar, carpar, isin, govde, carpR, firlat, yuzeyYonu, bolge, kilik, yurut, onundeDur, kilikYeri, duvarNokta, tavanYeri, tavanBul, insansiz };
 })();
 
 if (typeof module !== 'undefined') module.exports = Harita;

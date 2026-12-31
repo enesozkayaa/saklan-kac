@@ -3,7 +3,7 @@
 // Oyunu güncelleyip yüklerken ONBELLEK numarasını 1 artır (oyun.js SURUM ile aynı).
 // =============================================================
 
-const ONBELLEK = 'saklan-kac-v9';
+const ONBELLEK = 'saklan-kac-v10';
 const DOSYALAR = [
   './', 'index.html', 'style.css',
   'gorsel.js', 'doku.js', 'doku-koy.js', 'gok.js', 'sekil.js', 'esyalar.js', 'fizik.js', 'alet.js',

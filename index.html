@@ -41,7 +41,9 @@
           <li>🗺️ <b>Harita:</b> bodrumu, mutfağı, üst katı, balkonu, çatı terası ve kocaman bahçesi olan bir büyücü konağı. Her turda <b>saat ve hava değişir</b>: gün batımı, gece, sabah, fırtına…</li>
           <li>Her turda bazı oyuncular <b>👨‍🍳 aşçı (avcı)</b>, diğerleri <b>🧹 cadı (saklanan)</b> olur. Aşçılar sırayla değişir. <b>Herkes uçabilir</b>: Boşluk yüksel, Shift alçal.</li>
           <li>🙈 <b>Saklanma süresi:</b> Aşçılar bahçe kapısının yanındaki kulübede kilitli bekler. Tahtaların arasından ve kapının anahtar deliğinden (<b>E</b>) dikizleyip ipucu yakalayabilirler. Cadılar kendine yer arar.</li>
-          <li>🧹 <b>Cadı:</b> Bir şeye bakıp <b>E</b> ile şeklini alır: eşya, tablo, fener, avize, pencere, kasa, kuyu, sebze tarhı, ağaç… <b>G</b> neye dönüşebileceğini gösteren listeyi açar (sadece bakmak için; şekli almak için o şeyi haritada bulmalısın). Sonra baktığı yere <b>sol tık</b> ile o şekil olarak saklanır. Tablo ve pencere gibi şeyler duvara asılır. <b>F</b> ile her an cadıya döner. Av başlayınca eşyayken uçamazsın: yürür, <b>Boşluk</b> ile zıplar, duvara ya da eşyaya değince tırmanırsın.</li>
+          <li>🧹 <b>Cadı:</b> Bir eşyaya bakıp <b class="yalnizPc">E</b><b class="yalnizTel">✨</b> <span class="yalnizPc">(ya da sağ tık)</span> ile <b>hemen o eşya olur</b>: elma, tablo, fener, avize, pencere, kasa, kuyu, sebze tarhı, ağaç… Eşyayken de başka bir eşyaya bakıp ona geçebilir. Tablo ve pencere duvara, avize tavana kendiliğinden asılır.</li>
+          <li><b class="yalnizPc">F</b><b class="yalnizTel">🧹</b> ile her an yeniden cadı olursun. Cadıyken <b class="yalnizPc">sol tık</b><b class="yalnizTel">📍</b>, son olduğun eşyayla gösterilen yere (rafa, masaya, köşeye) saklanır. <b class="yalnizPc">G</b><b class="yalnizTel">📋</b> neye dönüşebileceğini gösterir. Av başlayınca eşyayken uçamazsın: yürür, <b class="yalnizPc">Boşluk</b><b class="yalnizTel">⬆️</b> ile zıplar, duvara ya da eşyaya değince tırmanırsın.</li>
+          <li>📦 <b>Her şey katıdır:</b> Aşçı, eşya olmuş cadıya ve sahte kopyaya da gerçek eşyaya çarpar gibi çarpar; çarpınca hangisi olduğunu anlayamaz.</li>
           <li>👨‍🍳 <b>Aşçı:</b> Sol tık ile <b>domates</b> fırlatır (basılı tutunca art arda). Alttaki bar her atışta azalır, kendiliğinden dolar.</li>
           <li>⚖️ <b>Gerçek fizik:</b> Vurulan eşya devrilir, yuvarlanır, raftan düşer; cam, porselen ve kabak parçalanır. Fener ve avizeler sallanır.</li>
           <li>🧰 <b>Aletler ve büyüler</b> (açıksa): Herkes bekleme odasında ikişer tane seçer, avda <b>1</b> ve <b>2</b> ile kullanır.
@@ -49,7 +51,7 @@
               <li><b>Aşçı:</b> 🐈 Kiler Kedisi cadının kokusunu alıp yanında miyavlar. 💨 Un Bombası cadıyı una bular; hapşırır ve kıpırdadıkça iz bırakır. 💥 Halı Çakılışı yakındaki her şeyi devirir. 🧄 Sarımsak Tuzağı yaklaşan cadıyı sersemletir.</li>
               <li><b>Cadı:</b> 🍄 Uyku Mantarı aşçıları uyutur. 🔄 Yer Değiştir, sahte kopyanla ya da uzaktaki bir eşyayla yerini değiştirir. 🕸️ Örümcek Ağı aşçıyı yavaşlatır. 🎭 Vantrilok, ıslığını baktığın yerden duyurur.</li>
             </ul></li>
-          <li>👥 <b>Sahte kopya</b> (açıksa): <b>R</b> ile seçtiğin şeklin sahtesini koyarsın. Aşçılar vurana kadar anlamaz.</li>
+          <li>👥 <b>Sahte kopya</b> (açıksa): <b class="yalnizPc">R</b><b class="yalnizTel">👥</b> ile olduğun eşyanın sahtesini koyarsın: baktığın yere, orası uygun değilse hemen yanına. Aşçılar vurana kadar anlamaz.</li>
           <li>🎵 <b>Islık</b> (açıksa): Belli aralıklarla bütün cadılar ıslık çalar. <b>T</b> ile kendin çalarsan puan kazanırsın ama yerini belli edersin.</li>
           <li>🎲 <b>Rastgele dönüşüm</b> (açıksa): Seçilen her dakikada bütün cadılar kendiliğinden başka bir şeye dönüşür. Ekranda kalan süre yazar.</li>
           <li>🔮 <b>Gözcü iksiri</b> (açıksa, 10 saniyede bir): Sağ tık (ya da <b>E</b>) ile baktığın yere atarsın. Yakında cadı ya da sahte kopya varsa <b class="mor">mor</b> parlar, yoksa gri. Hangisi olduğunu söylemez!</li>
@@ -138,7 +140,7 @@
     <div id="dugmeler" class="dokunmatik">
       <button id="btnAna" data-d="ana">✨</button>
       <button id="btnCadi" data-d="cadi">🧹</button>
-      <button id="btnIki" data-d="iki">🎯</button>
+      <button id="btnIki" data-d="iki">✨</button>
       <button id="btnKilit" data-d="kilit">🔒</button>
       <button id="btnYukari" data-d="yukari">⬆️</button>
       <button id="btnAsagi" data-d="asagi">⬇️</button>
@@ -155,7 +157,7 @@
   <div id="bekleOrtu" class="gizli"><b>Oyun başladı</b><span>Konak bu cihazda hâlâ hazırlanıyor: <i id="bekleYazi">%0</i></span></div>
 
   <!-- Şekil listesi -->
-  <div id="sekilMenu" class="gizli"><div class="kutu"><div class="ust"><b>Neye dönüşebilirsin?</b><small>Şeklini almak için haritada o şeye bakıp <b>E</b>'ye bas</small><button id="menuKapat" class="kucuk">Kapat</button></div><div class="izgara"></div></div></div>
+  <div id="sekilMenu" class="gizli"><div class="kutu"><div class="ust"><b>Neye dönüşebilirsin?</b><small>Dönüşmek için haritada o şeye bak, <span class="yalnizPc"><b>E</b>'ye bas</span><span class="yalnizTel">✨ düğmesine bas</span></small><button id="menuKapat" class="kucuk">Kapat</button></div><div class="izgara"></div></div></div>
 
   <!-- Tur sonu -->
   <section id="turSonu" class="ekran gizli">
